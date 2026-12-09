@@ -1170,10 +1170,10 @@ local function monitorLoop()
         local rows={
             UI.heading("Last scan"),
             UI.row("Status",dashboard.status),
-            UI.row("Requests",dashboard.requestCount),
-            UI.row("Planned deliveries",dashboard.moved),
+            UI.metric("Requests",dashboard.requestCount),
+            UI.metric("Planned deliveries",dashboard.moved),
             UI.row("Craft plan",dashboard.crafted),
-            UI.row("Unresolved",#dashboard.unresolved),
+            UI.metric("Unresolved",#dashboard.unresolved),
         }
         if dashboard.message then rows[#rows+1]={dashboard.message,colors.lightGray} end
         rows[#rows+1]=UI.heading("Exceptions")

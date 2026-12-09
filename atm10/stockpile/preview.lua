@@ -44,13 +44,14 @@ local function view()
   for _,id in ipairs(keysList) do
     if (counts[id] or 0)<targets[id]*0.95 then lowCount=lowCount+1 end
   end
-  rows[#rows+1]=P.row("Below 95% of target",lowCount,lowCount>0 and colors.orange or colors.lime)
+  rows[#rows+1]=P.metric("Below 95% of target",lowCount,lowCount>0 and colors.orange or colors.lime)
   rows[#rows+1]=P.heading(lowOnly and "Low stock" or "All targets")
   for _,id in ipairs(keysList) do
     local have,want=counts[id] or 0,targets[id]
     local low=have<want*0.95
     if not lowOnly or low then
       local row=want>0 and P.gauge(id,have,want) or P.row(id,"Disabled",colors.lightGray)
+      row.featured=false
       if low then row[2]=colors.orange end
       rows[#rows+1]=row
     end

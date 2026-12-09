@@ -31,7 +31,7 @@ end
 local function view()
   local rows={UI.heading(bridge)}
   if problem then rows[#rows+1]={problem,colors.red};return rows end
-  rows[#rows+1]=UI.row("Total items",total)
+  rows[#rows+1]=UI.metric("Total items",total)
   local matches={}
   for _,item in ipairs(snapshot) do
     if search=="" or (item.label.." "..item.id):lower():find(search,1,true) then

@@ -97,7 +97,7 @@ local function draw()
   for i,label in ipairs(tabs) do buttons[i]={w>=28 and label or short[i],"tab"..i,i==tab} end
   UI.footer(screen,hits,buttons,2)
   UI.band(screen,3,(" Device %d/%d | %s"):format(names[index] and index or 0,#names,names[index] or "None"),colors.cyan,colors.blue)
-  offset=UI.rows(screen,rows,offset,4,h-5)
+  offset=UI.details(screen,rows,offset,4,h-5)
   UI.footer(screen,hits,{{"<DEV","devprev"},{"DEV>","devnext"},{"UP","up"},{"DOWN","down"}},h-1)
   UI.footer(screen,hits,{{"SCAN","refresh"},{interval.."s","rate"},{"EXIT","exit"}})
 end

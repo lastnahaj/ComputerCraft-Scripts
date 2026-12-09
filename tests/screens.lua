@@ -142,7 +142,7 @@ local catalog={
   }}),
 }
 local cases={
-  {"launcher","launcher.lua",nil,{"monitor_0"},"IGS CONTROL SUITE"},
+  {"launcher","launcher.lua",nil,{"monitor_0"},"Control Suite"},
   {"control-center","control-center.lua",{"battery_0","me_bridge_0","fission_reactor_0"},{"monitor_0"},"Energy buffer"},
   {"energy","power-monitor.lua",{"battery_0","powah_reactor_0","fission_reactor_0"},{"monitor_0","all"},"battery_0"},
   {"powah","power-monitor.lua",{"powah_reactor_0"},{"monitor_0","powah"},"powah_reactor_0"},
@@ -294,7 +294,7 @@ run(cases[7],{72,17},{{x=47},{expect="A-Z",x=58},{expect='matching "iron"'}})
 run(cases[8],{72,17},{{x=57},{expect="Low stock"}})
 run(cases[6],{32,10},{{x=15,expect="71.7%"},{expect="Activity"}})
 run(cases[9],{72,17},{{x=45},{expect="Town Hall"}})
-run({"ae2-wide","ae2-monitor/monitor.lua",{"me_bridge_0"},{"monitor_0"},"NETWORK POWER"},{84,27,capture=true})
+run({"ae2-wide","ae2-monitor/monitor.lua",{"me_bridge_0"},{"monitor_0"},"Network power"},{84,27,capture=true})
 
 if output then
   local screen=monitor(72,17)

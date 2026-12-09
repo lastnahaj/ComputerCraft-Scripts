@@ -48,6 +48,63 @@ local function filterApps()
   selected = clamp(selected, 1, #apps)
 end
 
+local descriptions={
+  center="Factory overview", diagnostics="Peripheral tools", energy="Power network",
+  powah="Generation telemetry", mekanism="Machine telemetry", storage="Resource browser",
+  ae2="Network dashboard", stockpile="Target levels", colony="Requests and deliveries",
+  reactor="Reactor and turbine", draconic="Reactor telemetry", orb="Exposed inventory",
+  apiary="Production inventory", inventory="Stock and changes",
+}
+local function layout()
+  local w,h=screen.getSize()
+  local wide=w>=62 and h>=15
+  return wide,wide and 2*math.floor((h-4)/3) or math.max(1,h-3)
+end
+
+local function appTitle(app)
+  return (app.name:gsub("^IGS ",""))
+end
+
+local function drawWide(width,height,visible)
+  local rail=21
+  local left=rail+3
+  local cardWidth=math.floor((width-left-1)/2)
+  UI.title(screen,"Control Suite")
+  local version=registry.version
+  UI.put(screen,width-#version,1,version,colors.lightGray,colors.blue)
+  UI.band(screen,2," "..(status or (#devices.." peripherals connected")),colors.cyan,colors.blue)
+  UI.strip(screen,2,4,rail-1," Browse",colors.cyan,colors.brown)
+  for i,label in ipairs(categories) do
+    UI.menuRow(screen,hits,2,4+i,rail-1,label=="Resource Production" and "Production" or label,{category=i},category==i)
+  end
+  UI.strip(screen,left,3,width-left+1,categories[category],colors.white,colors.black)
+  if #apps==0 then UI.put(screen,left,5,"No favorites yet",colors.lightGray) end
+  offset=pageOffset(offset,selected,#apps,visible)
+  for slot=1,visible do
+    local index=offset+slot
+    local app=apps[index]
+    if app then
+      local x=left+((slot-1)%2)*(cardWidth+1)
+      local y=4+math.floor((slot-1)/2)*3
+      local missing=registry.unavailable(app,root,devices)
+      local selectedCard=index==selected
+      local bg=selectedCard and colors.brown or colors.gray
+      UI.strip(screen,x,y,cardWidth,selectedCard and " > "..appTitle(app) or "   "..appTitle(app),colors.white,bg)
+      UI.strip(screen,x,y+1,cardWidth,"   "..(missing and "Unavailable" or descriptions[app.id]),
+        missing and colors.orange or colors.lightGray,bg)
+      for row=y,y+1 do hits[#hits+1]={x=x,y=row,w=cardWidth-3,action=index} end
+      local favorite=favorites[app.id]==true
+      UI.button(screen,hits,x+cardWidth-3,y,3,favorite and "*" or "+",{favorite=index},favorite)
+      hits[#hits+1]={x=x+cardWidth-3,y=y+1,w=3,action=index}
+    end
+  end
+  local shown=math.min(#apps,offset+visible)
+  if height>=16 then
+    local position=("%d-%d of %d"):format(shown>0 and offset+1 or 0,shown,#apps)
+    UI.put(screen,width-#position,height-1,position,colors.lightGray)
+  end
+  UI.footer(screen,hits,{{"PREVIOUS","prev"},{"NEXT","next"},{"OPEN","open"},{"EXIT","exit"}})
+end
 local function draw()
   UI.clear(screen)
   local width, height = screen.getSize()
@@ -58,6 +115,9 @@ local function draw()
     return
   end
 
+  local wide,visible=layout()
+  if wide then drawWide(width,height,visible);return end
+
   local title = width >= 36 and " IGS CONTROL SUITE" or " IGS"
   local headingWidth = #title+1
   UI.put(screen,1,1,title.." ",colors.white,colors.blue)
@@ -65,14 +125,13 @@ local function draw()
   UI.button(screen,hits,headingWidth+1,1,width-headingWidth,categories[category].." >", "category")
   UI.band(screen,2,status or (" "..registry.version.." | "..#devices.." connected"),colors.cyan,colors.gray)
 
-  local visible = height-3
   offset = pageOffset(offset, selected, #apps, visible)
   for row = 1, visible do
     local index = offset+row
     local app = apps[index]
     if app then
       local unavailable = registry.unavailable(app,root,devices)
-      local label = (unavailable and "- " or "  ")..app.name:gsub("^IGS ","")
+      local label = (unavailable and "- " or "  ")..appTitle(app)
       UI.menuRow(screen,hits,1,row+2,width-3,label,index,index==selected)
       local favorite = favorites[app.id] == true
       UI.button(screen,hits,width-2,row+2,3,favorite and "*" or "+",{favorite=index},favorite)
@@ -190,7 +249,7 @@ end
 local function run()
   local shortcuts = {
     [keys.q]="exit", [keys.enter]="open", [keys.up]="up", [keys.down]="down",
-    [keys.tab]="category", [keys.f]="favorite",
+    [keys.tab]="category", [keys.f]="favorite", [keys.left]="left", [keys.right]="right",
   }
   draw()
   while true do
@@ -215,18 +274,21 @@ local function run()
     if action then
       status = nil
       if action=="exit" then break
-      elseif action=="category" then
-        category = category % #categories+1
+      elseif action=="category" or (type(action)=="table" and action.category) then
+        category = type(action)=="table" and action.category or category % #categories+1
         offset, selected = 0, 1
         filterApps()
       elseif action=="favorite" or type(action)=="table" then
         selected = type(action)=="table" and action.favorite or selected
         toggleFavorite(selected)
-      elseif action=="up" or action=="down" then
-        selected = clamp(selected+(action=="up" and -1 or 1),1,#apps)
+      elseif action=="up" or action=="down" or action=="left" or action=="right" then
+        local wide=layout()
+        local vertical=action=="up" or action=="down"
+        local step=wide and vertical and 2 or 1
+        local direction=(action=="up" or action=="left") and -1 or 1
+        selected = clamp(selected+step*direction,1,#apps)
       elseif action=="prev" or action=="next" then
-        local _, height = screen.getSize()
-        local visible = math.max(1,height-3)
+        local _,visible=layout()
         offset = clamp(offset+(action=="prev" and -visible or visible),0,math.max(0,#apps-visible))
         selected = offset+1
       elseif action=="open" or type(action)=="number" then

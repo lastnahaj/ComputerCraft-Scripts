@@ -3,7 +3,7 @@ local colorsByName = {"white","orange","magenta","lightBlue","yellow","lime","pi
   "lightGray","cyan","purple","blue","brown","green","red","black"}
 colors = {}
 for index, name in ipairs(colorsByName) do colors[name] = 2^(index-1) end
-keys = {q=1, enter=2, up=3, down=4, tab=5, f=6}
+keys = {q=1, enter=2, up=3, down=4, tab=5, f=6, left=7, right=8}
 local device = {}
 peripheral = {
   getNames=function() return {"display"} end,
@@ -127,5 +127,18 @@ files[settingsPath]=textutils.serializeJSON({version=2,favorites={}})
 local future=files[settingsPath]
 run({{"key",keys.f},{"key",keys.q}})
 assert(#errors==1 and files[settingsPath]==future)
+width,height=72,17
+run({
+  {"monitor_touch","display",3,8},
+  {"monitor_touch","display",26,4},
+  {"monitor_touch","display",3,7},
+  {"monitor_touch","display",52,5},
+  {"monitor_touch","display",72,17},
+}, "display")
+assert(#launches==1 and launches[1][1]=="atm10/diagnostics.lua")
+assert(displayText:find("Energy",1,true))
+assert(displayText:find("Connect a matching energy peripheral",1,true))
+run({{"key",keys.right},{"key",keys.enter},{"key",keys.q}})
+assert(#launches==1 and launches[1][1]=="atm10/diagnostics.lua")
 os.pullEvent=realPull
 print("Launcher navigation, availability, and preference recovery checks passed")

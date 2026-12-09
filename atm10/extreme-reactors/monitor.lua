@@ -12,7 +12,9 @@ local function collect()
     for _,n in ipairs(devices) do
       rows[#rows+1]=P.heading(title.." | "..n)
       for _,f in ipairs(fields) do add(f[1],P.first(n,f[2])) end
-      rows[#rows+1]=P.gauge("Buffer",P.first(n,{"getEnergyStored"}),P.first(n,{"getEnergyCapacity","getEnergyStoredMax"}))
+      local buffer=P.gauge("Buffer",P.first(n,{"getEnergyStored"}),P.first(n,{"getEnergyCapacity","getEnergyStoredMax"}))
+      buffer.cardLabel=n
+      rows[#rows+1]=buffer
       rows[#rows+1]={""}
     end
   end

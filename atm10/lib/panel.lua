@@ -5,7 +5,7 @@ local palette = {
   [colors.black]=0x0B1120, [colors.blue]=0x111C2E, [colors.gray]=0x1E293B,
   [colors.lightGray]=0x94A3B8, [colors.white]=0xF1F5F9, [colors.cyan]=0x38BDF8,
   [colors.green]=0x2DD4BF, [colors.lime]=0x22C55E, [colors.orange]=0xFBBF24,
-  [colors.red]=0xEF4444,
+  [colors.red]=0xEF4444, [colors.brown]=0x243B57,
 }
 
 function M.applyPalette(screen)
@@ -91,6 +91,17 @@ function M.band(s,y,text,fg,bg)
   text=tostring(text):sub(1,w)
   M.put(s,1,y,text..string.rep(" ",w-#text),fg,bg)
 end
+function M.strip(s,x,y,w,text,fg,bg)
+  text=tostring(text):sub(1,w)
+  M.put(s,x,y,text..string.rep(" ",w-#text),fg,bg)
+end
+
+function M.card(s,x,y,w,label,value,note,accent,background)
+  background=background or colors.gray
+  M.strip(s,x,y,w," "..label,colors.lightGray,background)
+  M.strip(s,x,y+1,w," "..value,accent or colors.white,background)
+  M.strip(s,x,y+2,w," "..note,colors.lightGray,background)
+end
 function M.button(s,hits,x,y,w,label,action,selected)
   if w<1 then return end
   local sw,sh=s.getSize()
@@ -151,40 +162,75 @@ function M.title(s,title)
   M.put(s,2,1,"IGS",colors.cyan,colors.blue)
 end
 
-function M.rows(s,rows,offset,first,visible)
-  local w=s.getSize()
+local function progress(s,x,y,width,fraction,accent)
+  local filled=math.floor(width*fraction+0.5)
+  M.put(s,x,y,string.rep(" ",filled),colors.white,accent)
+  M.put(s,x+filled,y,string.rep(" ",width-filled),colors.white,colors.brown)
+end
+function M.rows(s,rows,offset,first,visible,left,width)
+  local screenWidth=s.getSize()
+  local x,w=left or 1,width or screenWidth
   offset=math.max(0,math.min(offset or 0,math.max(0,#rows-visible)))
   for i=1,visible do
     local row=rows[offset+i]
     if row then
       local y=first+i-1
       if row.heading then
-        M.band(s,y," "..row[1],colors.cyan,colors.gray)
+        M.strip(s,x,y,w," "..row[1],colors.cyan,colors.brown)
       elseif row.label then
         local value=row.display
         local bg=i%2==0 and colors.blue or colors.black
-        local barWidth=0
-        if row.amounts and w>=36 then
-          value=value.."  "..row.amounts
-          if w>=52 then barWidth=math.floor(w/5) end
-        end
-        local valueEnd=w-barWidth-1
-        value=value:sub(1,math.max(1,valueEnd-3))
-        local valueStart=valueEnd-#value+1
-        M.band(s,y," "..row.label:sub(1,math.max(0,valueStart-3)),colors.lightGray,bg)
+        if row.amounts and w>=33 then value=value.."  "..row.amounts end
+        local candidate=math.floor(w/5)
+        local barWidth=(row.amounts and w>=45 and #row.label+#value+candidate+3<=w) and candidate or 0
+        value=value:sub(1,math.max(1,w-barWidth-5))
+        local valueStart=x+w-barWidth-#value-1
+        M.strip(s,x,y,w," "..row.label:sub(1,math.max(0,valueStart-x-2)),colors.lightGray,bg)
         M.put(s,valueStart,y,value,row[2] or colors.white,bg)
         if barWidth>0 then
-          local filled=math.floor(barWidth*row[3]+0.5)
-          local x=w-barWidth+1
-          M.put(s,x,y,string.rep(" ",filled),colors.white,colors.cyan)
-          M.put(s,x+filled,y,string.rep(" ",barWidth-filled),colors.white,colors.gray)
+          progress(s,x+w-barWidth,y,barWidth-1,row[3],row[2]==colors.orange and colors.orange or colors.cyan)
         end
       elseif row[1]~="" then
-        M.line(s,y," "..tostring(row[1]),row[2])
+        M.strip(s,x,y,w," "..tostring(row[1]),row[2],colors.black)
       end
     end
   end
   return offset
+end
+
+function M.metric(label,value,c)
+  local row=M.row(label,value,c)
+  row.featured=true
+  return row
+end
+
+function M.details(s,rows,offset,first,visible)
+  local w=s.getSize()
+  if w<64 or visible<9 then return M.rows(s,rows,offset,first,visible),#rows end
+  local featured, remaining = {}, {}
+  for _,row in ipairs(rows) do
+    if row.featured~=false and (row.featured or row.amounts) and #featured<math.min(3,math.floor((visible+1)/4)) then
+      featured[#featured+1]=row
+    else
+      remaining[#remaining+1]=row
+    end
+  end
+  if #featured==0 then return M.rows(s,rows,offset,first,visible),#rows end
+  local side=math.max(22,math.floor(w/3))
+  local leftWidth=w-side-2
+  local x,y=w-side+1,first
+  for _,row in ipairs(featured) do
+    if row.amounts then
+      M.card(s,x,y,side,row.cardLabel or row.label,row.display.."  "..row.amounts,"",row[2])
+      progress(s,x+2,y+2,side-4,row[3],row[2]==colors.orange and colors.orange or colors.cyan)
+      y=y+4
+    else
+      M.strip(s,x,y,side," "..row.label,colors.lightGray,colors.gray)
+      M.strip(s,x,y+1,side," "..row.display,row[2] or colors.cyan,colors.gray)
+      y=y+3
+    end
+  end
+  return M.rows(s,remaining,offset,first,visible,2,leftWidth),#remaining
 end
 
 function M.page(s,title,rows,offset,status,buttons)
@@ -193,8 +239,9 @@ function M.page(s,title,rows,offset,status,buttons)
   M.title(s,title)
   if h<5 or w<16 then M.line(s,2,"Display too small",colors.orange);return 0,{} end
   local visible=h-3
-  offset=M.rows(s,rows,offset,3,visible)
-  local page=(" %d-%d/%d "):format(#rows>0 and offset+1 or 0,math.min(#rows,offset+visible),#rows)
+  local count
+  offset,count=M.details(s,rows,offset,3,visible)
+  local page=(" %d-%d/%d "):format(count>0 and offset+1 or 0,math.min(count,offset+visible),count)
   local detail=" "..(status or "Read only")
   M.band(s,2,detail,colors.cyan,colors.blue)
   if #detail+#page<=w then M.put(s,w-#page+1,2,page,colors.lightGray,colors.blue) end

@@ -562,13 +562,13 @@ local function drawTitle(_, label)
 end
 local function drawPower(x, y, w)
     if not state.energy or not state.maxEnergy or state.maxEnergy<=0 then
-        writeAt(x,y,"NETWORK POWER",TH.accent,TH.bg)
+        UI.strip(monitor,x,y,w," Network power",TH.accent,colors.brown)
         writeAt(x,y+1,"Energy readings unavailable",TH.label,TH.bg)
         return y+3
     end
     local frac = state.energy / state.maxEnergy
 
-    writeAt(x, y, "NETWORK POWER", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," Network power",TH.accent,colors.brown)
     drawBar(x, y + 1, w, frac, fracColor(frac), TH.empty)
 
     -- row 1: AE stored / capacity + %
@@ -622,7 +622,7 @@ local function drawStoreRow(x, y, w, label, d, color, fallbackText)
 end
 
 local function drawStorageBlock(x, y, w)
-    writeAt(x, y, "STORAGE (AE2 bytes)", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," ".."STORAGE (AE2 bytes)",TH.accent,colors.brown)
     y = y + 1
     y = drawStoreRow(x, y, w, "Items",    state.storage.item,     TH.item)
     y = drawStoreRow(x, y, w, "Fluids",   state.storage.fluid,    TH.fluid)
@@ -699,7 +699,7 @@ local function drawThroughput(x, y, w)
 end
 
 local function drawMovers(x, y, w, rows)
-    writeAt(x, y, "TOP MOVERS", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," ".."TOP MOVERS",TH.accent,colors.brown)
     local shown = math.min(#state.movers, math.max(0, rows - 1))
     if shown == 0 then writeAt(x, y + 1, "(quiet)", TH.label, TH.bg) end
     for i = 1, shown do
@@ -716,7 +716,7 @@ local function drawMovers(x, y, w, rows)
 end
 
 local function drawTopItems(x, y, w, rows)
-    writeAt(x, y, "TOP ITEMS", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," ".."TOP ITEMS",TH.accent,colors.brown)
     if not state.itemDataOk then
         writeAt(x, y + 1, "getItems: " .. tostring(state.itemErr or "?"), TH.warn, TH.bg)
         return y + 2
@@ -786,7 +786,7 @@ local function drawCombinedList(x, y, w, rows)
     local list = state.combined
     local typeColors = { item = TH.item, fluid = TH.fluid, chem = TH.chem }
     local typeTags   = { item = "I",     fluid = "F",      chem  = "C"    }
-    writeAt(x, y, "TOP RESOURCES (" .. #list .. ")", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," Top resources ("..#list..")",TH.accent,colors.brown)
     if #list == 0 then
         writeAt(x, y + 1, "(no data yet)", TH.label, TH.bg); return y + 2
     end

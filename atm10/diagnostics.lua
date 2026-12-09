@@ -7,7 +7,7 @@ local registry = dofile(fs.combine(root, "lib/registry.lua"))
 local showMethods=false
 
 local function collect(devices)
-  local rows = {UI.row("Connected devices", #devices)}
+  local rows = {UI.metric("Connected devices", #devices)}
   for _, device in ipairs(devices) do
     local types, methods = {}, {}
     for kind in pairs(device.types) do types[#types+1] = kind end
