@@ -1,8 +1,10 @@
-# IGS Control Suite
+# IGS Control Suite | ATM10
 
-A community-source-based ComputerCraft and CC: Tweaked suite maintained by Infinite Gaming Servers. ATM10 is the first target. This is a development edition; the exact installed mod versions and in-game runtime behavior have not yet been verified.
+A modern, modular ComputerCraft and CC: Tweaked suite maintained by Infinite Gaming Servers. ATM10 is the first target.
 
-## Install in Minecraft
+**Version 0.2.0-dev** · Touchscreen edition · Experimental
+
+## Quick installation
 
 On a CC: Tweaked computer with HTTP enabled:
 
@@ -12,28 +14,56 @@ igs-install.lua
 igs-control/launcher.lua
 ```
 
-The installer uses a pinned source revision, stages and syntax-checks Lua files, then moves the staged directory to /igs-control. An existing /igs-control is moved to /igs-control.backup; if a backup already exists, the installer refuses to replace it. It does not touch startup files or execute any downloaded application. Use dedicated computers for long-running monitors.
+On a computer with an advanced monitor connected, use its actual peripheral name:
+
+```sh
+igs-control/launcher.lua monitor_0
+```
+
+A directly attached monitor may be named by its side (for example, `right`). Wired modems must expose devices. The installer stages and syntax-checks all Lua modules against the pinned revision before replacing /igs-control. An existing installation is retained as /igs-control.backup. If that backup already exists, inspect and move it before updating. The installer never changes startup files. To update, download install.lua again under a new filename or remove the old installer first.
+
+## Touch controls
+
+- Tap a program or peripheral to select it. Use the bottom navigation row to page, refresh, change the session polling rate or exit when available.
+- On an advanced computer, mouse clicks work in the terminal. Arrow keys, Enter and Q provide keyboard navigation.
+- Control Center has direct tab buttons and previous/next device buttons.
+- The AE2 dashboard toggles the primary monitor between power and activity; dual screens are available on automatic monitor discovery.
+- The Colony Preview has pageable request rows and an exit button.
+- Search text and custom stock target paths use the computer keyboard. Poll-rate changes are session-only.
+- Dedicated programs still need compatible peripheral hardware. A larger advanced monitor wall is recommended for the upstream AE2 graphical dashboard.
 
 ## Programs
 
-| IGS application | Source | Status |
-| --- | --- | --- |
-| Control Center | [control-center.lua](atm10/control-center.lua) | Generic power, storage, Mekanism fission telemetry and peripheral inspection |
-| AE2 Resource Monitor | [monitor.lua](atm10/ae2-monitor/monitor.lua) | Adapted upstream dashboard; large network performance needs testing |
-| Colony Export Preview | [exporter.lua](atm10/colony-exporter/exporter.lua) | Upstream adaptation, dry-run default; no live deployment |
-| Extreme Reactors Monitor | [monitor.lua](atm10/extreme-reactors/monitor.lua) | Read-only ER2 telemetry; not controller |
-| Draconic Reactor Monitor | [monitor.lua](atm10/draconic-monitor/monitor.lua) | Local wired telemetry; not reactor controller |
-| ME Stockpile Preview | [preview.lua](atm10/stockpile/preview.lua) | Registry-ID stock targets; crafting disabled |
-| Inventory Monitor | [inventory-monitor.lua](atm10/inventory-monitor.lua) | Original generic inventory telemetry for Powah/farm output; no dedicated automation |
+| Application | Function |
+| --- | --- |
+| Control Center | Power, storage bridge, fission and device-method tabs |
+| Power Network | Generic energy buffer gauges and detected power devices |
+| Powah Dashboard | Detected Powah energy and reactor telemetry |
+| Mekanism Dashboard | Available fission, fusion, turbine and induction readings |
+| AE2 Resource Monitor | Upstream graphical network dashboard with dual-monitor support |
+| ME / RS Storage Browser | Search/filter item list by registry ID or display name |
+| MineColonies Preview | Upstream colony request analysis, enforced dry-run |
+| Extreme Reactors | Read-only reactor and turbine telemetry |
+| Draconic Reactor | Local wired telemetry, field and saturation gauges |
+| ME Stockpile Preview | Registry-ID stock target gauges, no craft submissions |
+| Powah Orb Inventory | Generic inventory reader for exposed orb or output inventory |
+| Apiary / Farm Output | Generic inventory reader for chosen farm output |
+| Inventory Monitor | Inventory contents and net snapshot changes |
 
-The launcher asks for relevant peripheral names. Run Control Center > Devices to identify attached names and methods. Use wired modems and expose devices. Some upstream programs assume an advanced monitor; see the audit before deploying.
+Powah Orb Inventory and Apiary / Farm Output are presets for the generic inventory reader, not implementations of the upstream automation systems.
 
-Stockpile example: copy `/igs-control/stockpile/targets.example.json` to a separate persistent file and edit registry IDs and quantities. The preview aggregates by registry ID, not component variant; no items are crafted.
+## Configuration and safety
 
-## Upstream integration and licensing
+Use Control Center > Devices to identify peripheral names and actual methods. Modern AP 0.7 for Minecraft 1.21.1 and AP 0.8 have different storage APIs from legacy builds. Method discovery and fallbacks are best-effort; exact installed versions are not confirmed. Failed calls should be treated as unavailable, not zero. Energy units follow each device API. Snapshot deltas are not gross throughput.
 
-[Audit of all nine selected projects](atm10/UPSTREAM-AUDIT.md). Each derivative retains its original license and attribution. Zonk's automation architecture informed the modular design, but its runtime and Powah automation dependency graph have not yet been imported. Mekanism SCADA stays separate pending full review. No Productive Bees source is redistributed because its license was not verified.
+Stockpile targets: copy `/igs-control/stockpile/targets.example.json` to a separate file (outside /igs-control), edit registry IDs and counts, and select it when launching. Colony diagnostic files are stored in /igs-control-data/colony. The preview does not move items or submit crafts.
 
-This is not an operational reactor safety system. Keep independent safety interlocks. No compatibility guarantee or live server testing is implied.
+No reactor actuation or live automation is enabled. These dashboards are not safety systems. Keep independent interlocks. The original licenses and upstream notices remain intact.
+
+[Changelog](atm10/CHANGELOG.md) · [Upstream audit](atm10/UPSTREAM-AUDIT.md) · [Source tree](atm10/)
+
+## Remaining work
+
+Complete upstream dependency audit and integration of Zonk's Powah automation, isolated SCADA integration testing, Productive Bees licensing verification, live crafting/export controls and Minecraft runtime tests. No unlicensed code is redistributed.
 
 [Infinite Gaming Servers](https://infinitegamingservers.com/)

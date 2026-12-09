@@ -1,29 +1,32 @@
 -- IGS Control Suite | pinned installer, no executable remote manifest
-local revision="2c724767ca7d4580ec8f87efdce338a2b507f1f4"
+local revision="2faa5213dd7f53efc2e13f44bdd79aa634a3935c"
 local base="https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/"..revision.."/atm10/"
 local target="/igs-control"
 local stage="/igs-control.stage"
 local backup="/igs-control.backup"
 local files={
-  "launcher.lua",
-  "control-center.lua",
-  "lib/panel.lua",
-  "inventory-monitor.lua",
-  "ae2-monitor/monitor.lua",
+  "CHANGELOG.md",
+  "README.md",
+  "UPSTREAM-AUDIT.md",
   "ae2-monitor/LICENSE",
   "ae2-monitor/UPSTREAM.md",
-  "colony-exporter/exporter.lua",
+  "ae2-monitor/monitor.lua",
   "colony-exporter/LICENSE",
   "colony-exporter/UPSTREAM.md",
-  "extreme-reactors/monitor.lua",
-  "extreme-reactors/LICENSE",
-  "draconic-monitor/monitor.lua",
+  "colony-exporter/exporter.lua",
+  "control-center.lua",
   "draconic-monitor/LICENSE",
-  "stockpile/preview.lua",
+  "draconic-monitor/monitor.lua",
+  "extreme-reactors/LICENSE",
+  "extreme-reactors/monitor.lua",
+  "inventory-monitor.lua",
+  "launcher.lua",
+  "lib/panel.lua",
+  "power-monitor.lua",
   "stockpile/LICENSE",
+  "stockpile/preview.lua",
   "stockpile/targets.example.json",
-  "UPSTREAM-AUDIT.md",
-  "README.md",
+  "storage-browser.lua",
 }
 assert(http and http.get,"Enable HTTP in CC:Tweaked")
 if fs.exists(stage) then error("Existing staging folder: "..stage.."; inspect and remove it before retrying.",0) end
