@@ -292,7 +292,7 @@ end
 run(cases[2],{32,9},{{resize={24,8}},{expect="Control Center"}})
 run(cases[7],{72,17},{{x=47},{expect="A-Z",x=58},{expect='matching "iron"'}})
 run(cases[8],{72,17},{{x=57},{expect="Low stock"}})
-run(cases[6],{32,10},{{x=15},{expect="Activity"}})
+run(cases[6],{32,10},{{x=15,expect="71.7%"},{expect="Activity"}})
 run(cases[9],{72,17},{{x=45},{expect="Town Hall"}})
 run({"ae2-wide","ae2-monitor/monitor.lua",{"me_bridge_0"},{"monitor_0"},"NETWORK POWER"},{84,27,capture=true})
 

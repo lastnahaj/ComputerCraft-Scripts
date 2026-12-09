@@ -140,7 +140,8 @@ function M.gauge(label,value,capacity)
     return M.row(label,nil,colors.orange)
   end
   local fraction=math.max(0,math.min(1,value/capacity))
-  local display=("%.1f%%"):format(fraction*100)
+  local tenths=math.floor(fraction*1000+0.5)
+  local display=("%d.%d%%"):format(math.floor(tenths/10),tenths%10)
   local amounts=M.value(value).."/"..M.value(capacity)
   return {label.." "..display.." | "..amounts,colors.white,fraction,label=label,display=display,amounts=amounts}
 end
