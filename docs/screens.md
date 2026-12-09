@@ -10,7 +10,9 @@ These captures come from the Lua screens running against sample peripherals in a
 
 Wide displays show a category sidebar and application cards. Small monitors use the compact list.
 
-![Launcher main screen](../assets/screens/launcher.png)
+![Launcher first page](../assets/screens/launcher.png)
+
+![Launcher second page with Colony, Reactor, Draconic, and the inventory modules](../assets/screens/launcher-more.png)
 
 ### Control Center
 

@@ -54,6 +54,8 @@ Favorites are stored per computer. A minus sign before a module name means a fil
 
 For Stockpile, copy [the example targets](atm10/stockpile/targets.example.json) outside `/igs-control` and edit the item IDs and amounts. Inventory presets work with exposed output inventories. Snapshot changes measure net stock movement between scans.
 
-The [upstream audit](atm10/UPSTREAM-AUDIT.md) lists integration sources, license notices, and known limits.
+Powah and Mekanism run as profiles of [the power monitor](atm10/power-monitor.lua). Orb Inventory and Apiary Output are presets of [the inventory monitor](atm10/inventory-monitor.lua).
+
+The [upstream audit](atm10/UPSTREAM-AUDIT.md) covers the bundled adaptations and external projects, including the separate Powah Orb automation, Mekanism SCADA, and Productive Bees monitor.
 
 Maintained by [Infinite Gaming Servers](https://infinitegamingservers.com/).
