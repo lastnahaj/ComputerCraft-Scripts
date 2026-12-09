@@ -65,6 +65,7 @@ function M.value(v)
     for _,p in ipairs({{1e15,"P"},{1e12,"T"},{1e9,"G"},{1e6,"M"},{1e3,"k"}}) do
       if math.abs(v)>=p[1] then return ("%.2f%s"):format(v/p[1],p[2]) end
     end
+    if v%1==0 then return tostring(math.floor(v)) end
     return ("%.2f"):format(v)
   end
   if type(v)=="boolean" then return v and "YES" or "NO" end
@@ -95,7 +96,9 @@ function M.button(s,hits,x,y,w,label,action,selected)
   local sw,sh=s.getSize()
   w=math.min(w,sw-x+1)
   if x<1 or y<1 or y>sh or w<1 then return end
-  label=tostring(label):sub(1,w)
+  label=tostring(label)
+  if selected and not s.isColor() and w>=3 then label=">"..label end
+  label=label:sub(1,w)
   local pad=math.floor((w-#label)/2)
   M.put(s,x,y,string.rep(" ",pad)..label..string.rep(" ",w-pad-#label),selected and colors.black or colors.white,selected and colors.cyan or colors.gray)
   hits[#hits+1]={x=x,y=y,w=w,action=action}
@@ -109,53 +112,93 @@ function M.menuRow(s,hits,x,y,w,label,action,selected)
   M.put(s,x,y,row..string.rep(" ",w-#row),plain and colors.white or fg,bg)
   hits[#hits+1]={x=x,y=y,w=w,action=action}
 end
-function M.footer(s,hits,buttons)
+function M.footer(s,hits,buttons,y)
   local w,h=s.getSize()
   for i,button in ipairs(buttons) do
     local start=math.floor((i-1)*w/#buttons)+1
-    local finish=math.floor(i*w/#buttons)
-    M.button(s,hits,start,h,finish-start+1,button[1],button[2])
+    local gap=(w>=40 and i<#buttons) and 1 or 0
+    local finish=math.floor(i*w/#buttons)-gap
+    M.button(s,hits,start,y or h,finish-start+1,button[1],button[2],button[3])
   end
 end
 
 function M.hit(hits,x,y)
   for _,b in ipairs(hits) do if y==b.y and x>=b.x and x<b.x+b.w then return b.action end end
 end
-function M.row(label,value,c)
-  return {label..": "..M.value(value),c}
+function M.heading(label)
+  return {label,colors.cyan,heading=true}
 end
+
+function M.row(label,value,c)
+  local display=M.value(value)
+  return {label..": "..display,c,label=label,display=display}
+end
+
 function M.gauge(label,value,capacity)
   if type(value)~="number" or type(capacity)~="number" or capacity<=0 or value~=value or capacity~=capacity
       or math.abs(value)==math.huge or capacity==math.huge then
     return M.row(label,nil,colors.orange)
   end
   local fraction=math.max(0,math.min(1,value/capacity))
-  if fraction~=fraction then return M.row(label,nil,colors.orange) end
-  return {label.." "..("%.1f%%"):format(fraction*100).." | "..M.value(value).."/"..M.value(capacity),colors.white,fraction}
+  local display=("%.1f%%"):format(fraction*100)
+  local amounts=M.value(value).."/"..M.value(capacity)
+  return {label.." "..display.." | "..amounts,colors.white,fraction,label=label,display=display,amounts=amounts}
 end
-function M.page(s,title,rows,offset,status)
-  local w,h=s.getSize()
-  M.clear(s)
-  M.band(s,1," IGS / "..title,colors.white,colors.blue)
-  if h<5 or w<16 then M.line(s,2,"Display too small",colors.orange);return 0,{} end
-  local visible=h-3
+
+function M.title(s,title)
+  M.band(s,1," IGS  "..title,colors.white,colors.blue)
+  M.put(s,2,1,"IGS",colors.cyan,colors.blue)
+end
+
+function M.rows(s,rows,offset,first,visible)
+  local w=s.getSize()
   offset=math.max(0,math.min(offset or 0,math.max(0,#rows-visible)))
-  M.band(s,2,(status or "READ ONLY").." | "..(offset+1).."-"..math.min(#rows,offset+visible).."/"..#rows,colors.cyan,colors.gray)
   for i=1,visible do
-    local r=rows[i+offset]
-    if r then
-      local y=i+2;local text=tostring(r[1])
-      if type(r[3])=="number" and w>=28 then
-        local bw=math.max(5,math.floor(w/4));local start=w-bw+1
-        M.put(s,1,y,text:sub(1,start-2),r[2])
-        local filled=math.floor(bw*math.max(0,math.min(1,r[3]))+0.5)
-        if filled>0 then M.put(s,start,y,string.rep(" ",filled),colors.white,colors.cyan) end
-        if filled<bw then M.put(s,start+filled,y,string.rep(" ",bw-filled),colors.white,colors.gray) end
-      else M.put(s,1,y,text,r[2]) end
+    local row=rows[offset+i]
+    if row then
+      local y=first+i-1
+      if row.heading then
+        M.band(s,y," "..row[1],colors.cyan,colors.gray)
+      elseif row.label then
+        local value=row.display
+        local bg=i%2==0 and colors.blue or colors.black
+        local barWidth=0
+        if row.amounts and w>=36 then
+          value=value.."  "..row.amounts
+          if w>=52 then barWidth=math.floor(w/5) end
+        end
+        local valueEnd=w-barWidth-1
+        value=value:sub(1,math.max(1,valueEnd-3))
+        local valueStart=valueEnd-#value+1
+        M.band(s,y," "..row.label:sub(1,math.max(0,valueStart-3)),colors.lightGray,bg)
+        M.put(s,valueStart,y,value,row[2] or colors.white,bg)
+        if barWidth>0 then
+          local filled=math.floor(barWidth*row[3]+0.5)
+          local x=w-barWidth+1
+          M.put(s,x,y,string.rep(" ",filled),colors.white,colors.cyan)
+          M.put(s,x+filled,y,string.rep(" ",barWidth-filled),colors.white,colors.gray)
+        end
+      elseif row[1]~="" then
+        M.line(s,y," "..tostring(row[1]),row[2])
+      end
     end
   end
+  return offset
+end
+
+function M.page(s,title,rows,offset,status,buttons)
+  local w,h=s.getSize()
+  M.clear(s)
+  M.title(s,title)
+  if h<5 or w<16 then M.line(s,2,"Display too small",colors.orange);return 0,{} end
+  local visible=h-3
+  offset=M.rows(s,rows,offset,3,visible)
+  local page=(" %d-%d/%d "):format(#rows>0 and offset+1 or 0,math.min(#rows,offset+visible),#rows)
+  local detail=" "..(status or "Read only")
+  M.band(s,2,detail,colors.cyan,colors.blue)
+  if #detail+#page<=w then M.put(s,w-#page+1,2,page,colors.lightGray,colors.blue) end
   local hits={}
-  M.footer(s,hits,{{"<","prev"},{">","next"},{"REF","refresh"},{"RATE","rate"},{"EXIT","exit"}})
+  M.footer(s,hits,buttons or {{"<","prev"},{">","next"},{"SCAN","refresh"},{"RATE","rate"},{"EXIT","exit"}})
   return offset,hits
 end
 function M.loop(title,monitor,collect,interval,opts)
@@ -165,15 +208,31 @@ function M.loop(title,monitor,collect,interval,opts)
   local rows,offset,hits={},0,{}
   local rate=interval or 5
   local rates=opts.rates or {rate,math.max(rate*2,10),math.max(rate*4,30)}
-  local ri=1;local state="STARTING";local last=0;local timer
+  local ri=1;local state="Starting";local last=0;local timer
+  local function update(builder)
+    local ok,result=pcall(builder)
+    if ok and type(result)=="table" then
+      rows=result
+      state=opts.status or "Read only"
+      return true
+    end
+    rows={{"Telemetry error: "..tostring(result),colors.red}}
+    state="Error"
+  end
   local function poll()
-    local ok,r=pcall(collect)
-    if ok and type(r)=="table" then rows=r;state="READ ONLY";last=os.epoch("utc")
-    else rows={{"Telemetry error: "..tostring(r),colors.red}};state="ERROR" end
+    if update(function()
+      local collected=collect()
+      if opts.view then return opts.view() end
+      return collected
+    end) then last=os.epoch("utc") end
   end
   local function render()
     local age=last>0 and math.max(0,math.floor((os.epoch("utc")-last)/1000)) or 0
-    offset,hits=M.page(s,title,rows,offset,state.." "..rate.."s / "..age.."s ago")
+    local buttons={{"<","prev"},{">","next"},{"SCAN","refresh"},{"RATE","rate"}}
+    if opts.toggle then buttons[#buttons+1]={opts.toggleLabel(),"toggle",opts.toggleActive and opts.toggleActive()} end
+    if opts.search then buttons[#buttons+1]={"FIND","search"} end
+    buttons[#buttons+1]={"EXIT","exit"}
+    offset,hits=M.page(s,title,rows,offset,state.." | "..rate.."s / "..age.."s ago",buttons)
   end
   local function schedule()
     if timer then os.cancelTimer(timer) end
@@ -186,7 +245,7 @@ function M.loop(title,monitor,collect,interval,opts)
       local action,redraw=nil,false
       if ev=="timer" and a==timer then timer=nil;poll();schedule();redraw=true
       elseif ev=="key" then
-        local map={[keys.q]="exit",[keys.up]="prev",[keys.down]="next",[keys.r]="refresh",[keys.tab]="rate"}
+        local map={[keys.q]="exit",[keys.up]="prev",[keys.down]="next",[keys.r]="refresh",[keys.tab]="rate",[keys.s]="toggle",[keys.f]="search"}
         action=map[a]
       elseif ev=="mouse_scroll" and not monitor then action=a<0 and "prev" or "next"
       elseif (ev=="monitor_touch" and a==monitor) or (ev=="mouse_click" and not monitor) then action=M.hit(hits,b,c)
@@ -197,6 +256,10 @@ function M.loop(title,monitor,collect,interval,opts)
       elseif action=="prev" or action=="next" then
         local _,h=s.getSize();offset=offset+(action=="prev" and -1 or 1)*math.max(1,h-3);redraw=true
       elseif action=="refresh" then poll();schedule();redraw=true
+      elseif action=="toggle" and opts.toggle then opts.toggle();update(opts.view);offset=0;redraw=true
+      elseif action=="search" and opts.search then
+        if monitor then M.band(s,2," Type search on computer",colors.white,colors.blue) end
+        opts.search();update(opts.view);offset=0;redraw=true
       elseif action=="rate" then ri=ri%#rates+1;rate=rates[ri];schedule();redraw=true end
       if redraw then render() end
     end

@@ -61,6 +61,7 @@ local function draw()
   local title = width >= 36 and " IGS CONTROL SUITE" or " IGS"
   local headingWidth = #title+1
   UI.put(screen,1,1,title.." ",colors.white,colors.blue)
+  UI.put(screen,2,1,"IGS",colors.cyan,colors.blue)
   UI.button(screen,hits,headingWidth+1,1,width-headingWidth,categories[category].." >", "category")
   UI.band(screen,2,status or (" "..registry.version.." | "..#devices.." connected"),colors.cyan,colors.gray)
 
@@ -71,8 +72,7 @@ local function draw()
     local app = apps[index]
     if app then
       local unavailable = registry.unavailable(app,root,devices)
-      local label = (unavailable and "- " or "+ ")..app.name
-      if width >= 48 and category <= 2 then label = label.." / "..app.category end
+      local label = (unavailable and "- " or "  ")..app.name:gsub("^IGS ","")
       UI.menuRow(screen,hits,1,row+2,width-3,label,index,index==selected)
       local favorite = favorites[app.id] == true
       UI.button(screen,hits,width-2,row+2,3,favorite and "*" or "+",{favorite=index},favorite)
@@ -146,7 +146,7 @@ local function arguments(app)
     return {bridge,monitor,read()}
   elseif app.mode=="inventory" then
     local inventory = choose("Inventory",registry.candidates(devices,app.requirements[1].matches))
-    if inventory then return {inventory,monitor} end
+    if inventory then return {inventory,monitor,app.id} end
   elseif app.mode=="power" then
     return {monitor,app.profile}
   else

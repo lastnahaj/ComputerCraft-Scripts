@@ -36,7 +36,6 @@ end
 
 local inventory = requirement("Connect an exposed inventory", function(d) return d.methods.list end)
 local bridge = requirement("Connect a bridge with getItems or listItems", storage)
-local monitor = requirement("Connect a monitor", function(d) return d.types.monitor end)
 
 R.apps = {
   {id="center", name="IGS Control Center", category="System Tools", path="control-center.lua"},
@@ -46,7 +45,7 @@ R.apps = {
   {id="mekanism", name="IGS Mekanism", category="Energy", path="power-monitor.lua", mode="power", profile="mekanism"},
   {id="storage", name="IGS Storage", category="Storage", path="storage-browser.lua", mode="storage", requirements={bridge}},
   {id="ae2", name="IGS Storage | AE2", category="Storage", path="ae2-monitor/monitor.lua", mode="ae2",
-    requirements={monitor, requirement("Connect an AE2 ME Bridge", meBridge)}},
+    requirements={requirement("Connect an AE2 ME Bridge", meBridge)}},
   {id="stockpile", name="IGS Stockpile", category="Automation", path="stockpile/preview.lua", mode="stock", requirements={bridge}},
   {id="colony", name="IGS Colony", category="Automation", path="colony-exporter/exporter.lua", mode="colony",
     requirements={

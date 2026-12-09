@@ -21,7 +21,7 @@ local function collect()
       local turbine=key:find("turbine",1,true)
       local powah=registry.power(device,"powah")
       local energy=m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy)
-      rows[#rows+1]={n,colors.cyan}
+      rows[#rows+1]=P.heading(n)
       add("Type",typ,colors.lightGray)
       if energy then rows[#rows+1]=P.gauge("Energy",P.call(n,"getEnergy"),P.first(n,{"getEnergyCapacity","getMaxEnergy"})) end
       if fission then
@@ -49,7 +49,6 @@ local function collect()
     end
   end
   if #rows==0 then rows={{"No matching peripherals",colors.orange},{"Connect devices via wired modems."}} end
-  table.insert(rows,1,{"Telemetry only; no reactor control",colors.orange})
   return rows
 end
-P.loop(filter=="powah" and "Powah" or filter=="mekanism" and "Mekanism" or "Power network",monitor,collect,5)
+P.loop(filter=="powah" and "Powah" or filter=="mekanism" and "Mekanism" or "Energy",monitor,collect,5)

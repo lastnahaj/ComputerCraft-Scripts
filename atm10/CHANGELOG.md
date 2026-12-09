@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Align telemetry readings and capacity bars across dashboards.
+- Add touch views for storage sorting, inventory changes, stock shortages, and colony exceptions.
+- Add an AE2 layout for smaller displays and terminals.
+
 - Browse launcher categories and save favorites per computer.
 - Show module availability and connected peripheral counts in the launcher.
 - Add IGS Diagnostics for inspecting peripheral types and methods.

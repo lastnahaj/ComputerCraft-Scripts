@@ -16,3 +16,4 @@ jobs:
           lua5.2 tests/registry.lua
           lua5.2 tests/launcher.lua
           lua5.2 tests/installer.lua
+          lua5.2 tests/screens.lua
