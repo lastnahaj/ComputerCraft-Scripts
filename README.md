@@ -1,4 +1,6 @@
-# IGS Control Suite | ATM10
+[![IGS Control Suite](assets/hero.svg)](#quick-installation)
+
+# IGS Control Suite
 
 A modern, modular ComputerCraft and CC: Tweaked suite maintained by Infinite Gaming Servers. ATM10 is the first target.
 
@@ -34,12 +36,14 @@ A directly attached monitor may be named by its side (for example, `right`). Wir
 
 ## Programs
 
+The launcher marks modules with **+** when their files and detected peripherals are available, and **−** when a requirement is missing. Open an unavailable entry to see the first missing requirement. IGS Diagnostics lists connected peripheral types and methods.
+
 | Application | Function |
 | --- | --- |
-| Control Center | Power, storage bridge, fission and device-method tabs |
-| Power Network | Generic energy buffer gauges and detected power devices |
-| Powah Dashboard | Detected Powah energy and reactor telemetry |
-| Mekanism Dashboard | Available fission, fusion, turbine and induction readings |
+| IGS Control Center | Power, storage bridge, fission and device-method tabs |
+| IGS Energy | Generic energy buffer gauges and detected power devices |
+| IGS Powah | Detected Powah energy and reactor telemetry |
+| IGS Mekanism | Available fission, fusion, turbine and induction readings |
 | AE2 Resource Monitor | Upstream graphical network dashboard with dual-monitor support |
 | ME / RS Storage Browser | Search/filter item list by registry ID or display name |
 | MineColonies Preview | Upstream colony request analysis, enforced dry-run |
@@ -48,7 +52,7 @@ A directly attached monitor may be named by its side (for example, `right`). Wir
 | ME Stockpile Preview | Registry-ID stock target gauges, no craft submissions |
 | Powah Orb Inventory | Generic inventory reader for exposed orb or output inventory |
 | Apiary / Farm Output | Generic inventory reader for chosen farm output |
-| Inventory Monitor | Inventory contents and net snapshot changes |
+| IGS Inventory | Inventory contents and net snapshot changes |
 
 Powah Orb Inventory and Apiary / Farm Output are presets for the generic inventory reader, not implementations of the upstream automation systems.
 

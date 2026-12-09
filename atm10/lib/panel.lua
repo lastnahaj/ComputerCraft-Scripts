@@ -1,6 +1,32 @@
 -- IGS Control Suite 0.2 | common terminal / touchscreen UI
 local M={}
 M.theme={bg=colors.black,header=colors.blue,panel=colors.gray,muted=colors.lightGray,accent=colors.cyan,ok=colors.lime,warn=colors.orange,bad=colors.red}
+local palette = {
+  [colors.black]=0x0B1120, [colors.blue]=0x111C2E, [colors.gray]=0x1E293B,
+  [colors.lightGray]=0x94A3B8, [colors.white]=0xF1F5F9, [colors.cyan]=0x38BDF8,
+  [colors.green]=0x2DD4BF, [colors.lime]=0x22C55E, [colors.orange]=0xFBBF24,
+  [colors.red]=0xEF4444,
+}
+
+function M.applyPalette(screen)
+  local previous = {}
+  local function restore()
+    for color, rgb in pairs(previous) do
+      pcall(screen.setPaletteColor, color, table.unpack(rgb))
+    end
+  end
+  if screen.isColor() and screen.getPaletteColor and screen.setPaletteColor then
+    local ok, err = pcall(function()
+      for color, hex in pairs(palette) do
+        previous[color] = {screen.getPaletteColor(color)}
+        screen.setPaletteColor(color, hex)
+      end
+    end)
+    if not ok then restore();error(err,0) end
+  end
+  return restore
+end
+
 function M.open(name)
   if not name or name=="" then return term.current() end
   assert(peripheral.hasType(name,"monitor"),"Not a monitor: "..name)
@@ -74,6 +100,15 @@ function M.button(s,hits,x,y,w,label,action,selected)
   M.put(s,x,y,string.rep(" ",pad)..label..string.rep(" ",w-pad-#label),selected and colors.black or colors.white,selected and colors.cyan or colors.gray)
   hits[#hits+1]={x=x,y=y,w=w,action=action}
 end
+function M.menuRow(s,hits,x,y,w,label,action,selected)
+  local fg=selected and colors.black or colors.white
+  local bg=selected and colors.cyan or colors.gray
+  local plain=not s.isColor()
+  local prefix=selected and "> " or "  "
+  local row=(prefix..label):sub(1,w)
+  M.put(s,x,y,row..string.rep(" ",w-#row),plain and colors.white or fg,bg)
+  hits[#hits+1]={x=x,y=y,w=w,action=action}
+end
 function M.hit(hits,x,y)
   for _,b in ipairs(hits) do if y==b.y and x>=b.x and x<b.x+b.w then return b.action end end
 end
@@ -81,7 +116,8 @@ function M.row(label,value,c)
   return {label..": "..M.value(value),c}
 end
 function M.gauge(label,value,capacity)
-  if type(value)~="number" or type(capacity)~="number" or capacity<=0 or value~=value or capacity~=capacity then
+  if type(value)~="number" or type(capacity)~="number" or capacity<=0 or value~=value or capacity~=capacity
+      or math.abs(value)==math.huge or capacity==math.huge then
     return M.row(label,nil,colors.orange)
   end
   local fraction=math.max(0,math.min(1,value/capacity))
@@ -120,6 +156,7 @@ end
 function M.loop(title,monitor,collect,interval,opts)
   opts=opts or {}
   local s=M.open(monitor)
+  local restore=M.applyPalette(s)
   local rows,offset,hits={},0,{}
   local rate=interval or 5
   local rates=opts.rates or {rate,math.max(rate*2,10),math.max(rate*4,30)}
@@ -161,6 +198,7 @@ function M.loop(title,monitor,collect,interval,opts)
   end)
   if timer then os.cancelTimer(timer) end
   pcall(function() M.clear(s);s.setCursorPos(1,1) end)
+  restore()
   if not ok then printError(err) end
 end
 return M

@@ -4,22 +4,23 @@ local args={...};local monitor=args[1];if monitor=="" then monitor=nil end
 local filter=args[2] or "all"
 local root=fs.getDir(shell.getRunningProgram())
 local P=dofile(fs.combine(root,"lib/panel.lua"))
+local registry=dofile(fs.combine(root,"lib/registry.lua"))
 local function collect()
   local rows={}
   local function add(label,v,c) rows[#rows+1]=P.row(label,v,c) end
-  for _,n in ipairs(peripheral.getNames()) do
-    local m=P.methods(n);local typ=table.concat({peripheral.getType(n)},", ")
-    local key=(n.." "..typ):lower()
-    local fission=m.getDamagePercent and m.getActualBurnRate
-    local fusion=key:find("fusion",1,true)~=nil
-    local induction=key:find("induction",1,true)~=nil
-    local turbine=key:find("turbine",1,true)~=nil
-    local powah=key:find("powah",1,true) or key:find("uraninite_reactor",1,true)
-    local energy=m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy)
-    local relevant=filter=="all" and (energy or fission or fusion or turbine or induction or powah)
-      or filter=="powah" and powah
-      or filter=="mekanism" and (fission or fusion or induction or turbine or key:find("mekanism",1,true))
-    if relevant then
+  for _,device in ipairs(registry.scan()) do
+    if registry.power(device,filter) then
+      local n,m,key=device.name,device.methods,device.key
+      local types={}
+      for kind in pairs(device.types) do types[#types+1]=kind end
+      table.sort(types)
+      local typ=table.concat(types,", ")
+      local fission=m.getDamagePercent and m.getActualBurnRate
+      local fusion=key:find("fusion",1,true)
+      local induction=key:find("induction",1,true)
+      local turbine=key:find("turbine",1,true)
+      local powah=registry.power(device,"powah")
+      local energy=m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy)
       rows[#rows+1]={n,colors.cyan}
       add("Type",typ,colors.lightGray)
       if energy then rows[#rows+1]=P.gauge("Energy",P.call(n,"getEnergy"),P.first(n,{"getEnergyCapacity","getMaxEnergy"})) end

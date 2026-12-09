@@ -1,0 +1,17 @@
+name: Lua validation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Install Lua 5.2
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y lua5.2
+      - name: Check syntax
+        run: git ls-files -z '*.lua' | xargs -0 -n 1 luac5.2 -p
+      - name: Run mocked registry checks
+        run: |
+          lua5.2 tests/registry.lua
+          lua5.2 tests/launcher.lua
