@@ -79,7 +79,7 @@ local function drawWide(width,height,visible)
   end
   UI.strip(screen,left,3,width-left+1,categories[category],colors.white,colors.black)
   if #apps==0 then UI.put(screen,left,5,"No favorites yet",colors.lightGray) end
-  offset=pageOffset(offset,selected,#apps,visible)
+  offset=math.floor((selected-1)/visible)*visible
   for slot=1,visible do
     local index=offset+slot
     local app=apps[index]
@@ -125,7 +125,7 @@ local function draw()
   UI.button(screen,hits,headingWidth+1,1,width-headingWidth,categories[category].." >", "category")
   UI.band(screen,2,status or (" "..registry.version.." | "..#devices.." connected"),colors.cyan,colors.gray)
 
-  offset = pageOffset(offset, selected, #apps, visible)
+  offset = math.floor((selected-1)/visible)*visible
   for row = 1, visible do
     local index = offset+row
     local app = apps[index]
@@ -289,8 +289,8 @@ local function run()
         selected = clamp(selected+step*direction,1,#apps)
       elseif action=="prev" or action=="next" then
         local _,visible=layout()
-        offset = clamp(offset+(action=="prev" and -visible or visible),0,math.max(0,#apps-visible))
-        selected = offset+1
+        local first=offset+(action=="prev" and -visible or visible)+1
+        if first>=1 and first<=#apps then selected=first end
       elseif action=="open" or type(action)=="number" then
         if type(action)=="number" then selected = action end
         launch(apps[selected])

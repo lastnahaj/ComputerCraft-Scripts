@@ -258,6 +258,8 @@ local function run(case,geometry,actions)
     if step then
       local snapshot=textOf(screen)
       if step.expect then assert(snapshot:find(step.expect,1,true),id.." missing "..step.expect) end
+      if step.absent then assert(not snapshot:find(step.absent,1,true),id.." repeated "..step.absent) end
+      if step.capture then capture(screen,step.capture) end
       if step.resize then
         screen.width,screen.height=step.resize[1],step.resize[2]
         screen.clear()
@@ -289,6 +291,7 @@ end
 for _,case in ipairs(cases) do
   run(case,{72,17,capture=true})
 end
+run(cases[1],{72,17},{{x=26},{expect="9-14 of 14",absent="Stockpile",capture="launcher-more"}})
 run(cases[2],{32,9},{{resize={24,8}},{expect="Control Center"}})
 run(cases[7],{72,17},{{x=47},{expect="A-Z",x=58},{expect='matching "iron"'}})
 run(cases[8],{72,17},{{x=57},{expect="Low stock"}})
