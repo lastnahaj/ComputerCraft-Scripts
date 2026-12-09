@@ -1,5 +1,5 @@
 -- IGS Control Suite | pinned installer, no executable remote manifest
-local revision="d4ae2c0e90d803c906b53ba57945393d08815817"
+local revision="ee46ef4bd43e91c1fccd4da70518bb5bd471f3c3"
 local base="https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/"..revision.."/atm10/"
 local target="/igs-control"
 local stage="/igs-control.stage"
@@ -23,6 +23,7 @@ local files={
   "inventory-monitor.lua",
   "launcher.lua",
   "lib/panel.lua",
+  "lib/preferences.lua",
   "lib/registry.lua",
   "power-monitor.lua",
   "stockpile/LICENSE",

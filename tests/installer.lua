@@ -60,6 +60,7 @@ end
 
 run(false)
 assert(entries[root.."/launcher.lua"] and entries[root.."/diagnostics.lua"] and entries[root.."/lib/registry.lua"])
+assert(entries[root.."/lib/preferences.lua"])
 assert(not entries[stage] and not entries[backup] and downloads>0)
 run(true)
 assert(entries[root.."/launcher.lua"]~="previous launcher")
