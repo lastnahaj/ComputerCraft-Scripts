@@ -1,5 +1,5 @@
 -- IGS Control Suite | pinned installer, no executable remote manifest
-local revision="44f46045adad61f5bde254d877f26f19460c8f2e"
+local revision="4e8ce2ed34f64ec8ba97ef0638b6c815fd42ccf0"
 local base="https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/"..revision.."/atm10/"
 local target="/igs-control"
 local stage="/igs-control.stage"
@@ -11,25 +11,34 @@ local files={
   "ae2-monitor/LICENSE",
   "ae2-monitor/UPSTREAM.md",
   "ae2-monitor/monitor.lua",
+  "alerts.example.json",
+  "alerts.lua",
   "colony-exporter/LICENSE",
   "colony-exporter/UPSTREAM.md",
   "colony-exporter/exporter.lua",
   "control-center.lua",
+  "create-monitor.lua",
   "diagnostics.lua",
   "draconic-monitor/LICENSE",
   "draconic-monitor/monitor.lua",
   "extreme-reactors/LICENSE",
   "extreme-reactors/monitor.lua",
+  "fluids.example.json",
+  "fluids.lua",
   "inventory-monitor.lua",
   "launcher.lua",
+  "lib/config.lua",
   "lib/panel.lua",
   "lib/preferences.lua",
   "lib/registry.lua",
+  "lib/storage.lua",
   "power-monitor.lua",
   "scada/example.json",
   "scada/monitor.lua",
   "stockpile/LICENSE",
   "stockpile/preview.lua",
+  "stockpile/restock.example.json",
+  "stockpile/restock.lua",
   "stockpile/targets.example.json",
   "storage-browser.lua",
 }

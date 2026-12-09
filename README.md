@@ -47,11 +47,17 @@ Favorites are stored per computer. A minus sign before a module name means a fil
 | Storage | Searchable item counts | Bridge with `getItems` or `listItems` |
 | Storage / AE2 | Power, storage, and crafting with an optional second screen | ME Bridge. An advanced monitor supports the wide layout. |
 | Stockpile | Inventory counts against targets in a JSON file | Bridge with `getItems` or `listItems` |
+| Stockpile Restock | Optional crafting against stock targets | ME or RS Bridge with crafting and job status methods |
+| Fluid Inventory | Tank contents and low coolant or fluid levels | Peripheral exposing `tanks` |
+| Factory Alerts | Low stock, power, disconnect, and SCADA rules | Peripherals named in your rules, plus an optional Chat Box |
+| Create | Station arrivals, RPM, and stress | Create Train Station, Speedometer, or Stressometer |
 | Colony | Colony requests and a dry-run delivery preview | Colony Integrator with `getRequests` and ME Bridge with `getItems` and `exportItem` |
 | [Mekanism SCADA](docs/scada.md) | Facility alarm and matrix signals | SCADA outputs wired to a CC: Tweaked Redstone Relay |
 | Reactor, Draconic | Read-only reactor and turbine telemetry | Extreme Reactors computer port or Draconic device with `getReactorInfo` |
 | Inventory, Orb Inventory, Apiary / Output | Contents and changes between scans | Exposed inventory with `list` |
 | Diagnostics | Peripheral names, types, and callable methods | CC: Tweaked computer |
+
+See [factory setup](docs/factory.md) for restocking, tank minimums, chat alerts, and Create peripherals.
 
 For Stockpile, copy [the example targets](atm10/stockpile/targets.example.json) outside `/igs-control` and edit the item IDs and amounts. Inventory presets work with exposed output inventories. Snapshot changes measure net stock movement between scans.
 
