@@ -51,13 +51,16 @@ Favorites are stored per computer. A minus sign before a module name means a fil
 | Fluid Inventory | Tank contents and low coolant or fluid levels | Peripheral exposing `tanks` |
 | Factory Alerts | Low stock, power, disconnect, and SCADA rules | Peripherals named in your rules, plus an optional Chat Box |
 | Create | Station arrivals, RPM, and stress | Create Train Station, Speedometer, or Stressometer |
-| Colony | Colony requests and a dry-run delivery preview | Colony Integrator with `getRequests` and ME Bridge with `getItems` and `exportItem` |
+| Colony | Request preview and opt-in deliveries | Colony Integrator and readable ME Bridge. Live mode also needs a wired delivery inventory. |
+| Powah Orb Automation | Queued recipes and output collection | Wired input and output inventories and an exposed Energizing Orb |
+| Factory History | Retained power and inventory trends | Energy Detector, energy storage, or output inventory |
+| Turtle Fleet | Fuel, inventory slots, and job progress | Modem-equipped turtles running the telemetry agent |
 | [Mekanism SCADA](docs/scada.md) | Facility alarm and matrix signals | SCADA outputs wired to a CC: Tweaked Redstone Relay |
 | Reactor, Draconic | Read-only reactor and turbine telemetry | Extreme Reactors computer port or Draconic device with `getReactorInfo` |
 | Inventory, Orb Inventory, Apiary / Output | Contents and changes between scans | Exposed inventory with `list` |
 | Diagnostics | Peripheral names, types, and callable methods | CC: Tweaked computer |
 
-See [factory setup](docs/factory.md) for restocking, tank minimums, chat alerts, and Create peripherals.
+See [factory setup](docs/factory.md) for module configuration and how to enable transfers.
 
 For Stockpile, copy [the example targets](atm10/stockpile/targets.example.json) outside `/igs-control` and edit the item IDs and amounts. Inventory presets work with exposed output inventories. Snapshot changes measure net stock movement between scans.
 

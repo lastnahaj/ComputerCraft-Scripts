@@ -45,3 +45,39 @@ Optional chat is off in the example. Set `chat.enabled`, the Chat Box peripheral
 Connect supported Train Stations, Speedometers, or Stressometers to the monitor computer's wired peripheral network. Open **Production → Create**. Stations show arrival and presence status, Speedometers show RPM, and Stressometers show stress and capacity.
 
 [Create ComputerCraft integration](https://github.com/Creators-of-Create/Create/wiki/ComputerCraft-Integration)
+
+## Powah Orb Automation
+
+Connect a dedicated ingredient chest, Energizing Orb, and product chest to the same wired network. The Orb must expose `list` and `pushItems`. Use the exposed names from Diagnostics. Keep the Orb exclusive to this program while a queue is running.
+
+Copy `/igs-control/orb.example.json` to `/igs-control-data/orb.json` and open **Automation → Powah Orb Automation**. Each job has a unique `id`, an `ingredients` map, an exact `result` and `resultCount`, and a number of `batches`. Jobs run in file order. Confirm recipes in your pack before enabling writes.
+
+The queue fills one recipe at a time and waits for the result before loading another. It pauses on missing ingredients or a full output. Counts and the active batch are saved in `orb-state.json`. Use a new job ID for a fresh run. If the last ingredient move is uncertain, inspect the Orb and chests before clearing or editing the saved state. Changing the hardware or recipe during an active batch stops that batch.
+
+[CC: Tweaked inventory transfers](https://tweaked.cc/generic_peripheral/inventory.html)
+
+## MineColonies Deliveries
+
+Colony starts in dry-run mode. To enable exports, copy `/igs-control/colony-exporter/delivery.example.json` to `/igs-control-data/colony.json`. Set the ME Bridge, Colony Integrator, and wired output inventory names. The output should be an inventory that feeds your colony delivery path. Set an item allowlist and a cycle limit from 1 to 64.
+
+Use `"legacy"` for a bridge exposing `exportItemToPeripheral(filter, target)` or `"target-first"` for the newer `exportItem(target, filter)` signature. Verify the signature on the installed AP build before enabling it. Use one exporter per delivery inventory. Live delivery pulls from existing ME stock. It leaves crafting to Stockpile Restock or the ME network.
+
+The exporter keeps a per-request ledger and records a pending delivery before each transfer. An unknown transfer result pauses exports. Stop the program and reconcile the pending entry in `/igs-control-data/colony/deliveries.json` against what arrived before clearing it. Keep the ledger when restarting or updating so outstanding requests do not receive duplicate deliveries.
+
+[Legacy ME Bridge guide](https://docs.advanced-peripherals.de/0.7/peripherals/me_bridge/#exportitemtoperipheral) · [Newer storage bridge guide](https://docs.advanced-peripherals.de/0.8/peripherals/base_storage_bridge/#exportitem)
+
+## Factory History
+
+Copy `/igs-control/history.example.json` to `/igs-control-data/history.json` and open **Energy → Factory History**. Configure up to 12 named channels. Use `transfer` for measured FE/t through an Energy Detector, `energy` for a device's stored energy, or `item` for the count of a registry ID in an inventory.
+
+While the dashboard runs, it saves up to 120 samples per channel with a minimum spacing of 30 seconds. It restores those samples on restart. The item trend shows net inventory change, which includes items removed downstream.
+
+## Turtle Fleet
+
+On the monitor computer, copy `/igs-control/fleet/example.json` to `/igs-control-data/fleet.json`. Set its modem name and map each turtle's computer ID to a label. Open **System Tools → Turtle Fleet**.
+
+On each turtle, install the suite and run `igs-control/fleet/agent.lua <monitor computer ID> <modem name>`. Leave the agent running in a second tab or alongside the job via `parallel`. It reports fuel and occupied inventory slots every 10 seconds. To report progress, have the turtle job write a JSON file matching `/igs-control/fleet/job.example.json` to `/igs-control-data/turtle-job.json`. The agent leaves the job and hardware controls alone.
+
+A turtle is marked offline after 35 seconds without a report. Use a trusted network. The monitor filters reports by sender ID, and Rednet IDs are unauthenticated.
+
+[CC: Tweaked Rednet](https://tweaked.cc/module/rednet.html) · [Turtle API](https://tweaked.cc/module/turtle.html)

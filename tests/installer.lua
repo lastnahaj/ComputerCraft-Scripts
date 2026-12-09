@@ -61,7 +61,8 @@ end
 run(false)
 assert(entries[root.."/launcher.lua"] and entries[root.."/diagnostics.lua"] and entries[root.."/lib/registry.lua"])
 assert(entries[root.."/lib/preferences.lua"])
-for _,path in ipairs({"stockpile/restock.lua","fluids.lua","alerts.lua","create-monitor.lua","lib/config.lua","lib/storage.lua"}) do
+for _,path in ipairs({"stockpile/restock.lua","fluids.lua","alerts.lua","create-monitor.lua","lib/config.lua","lib/storage.lua",
+  "orb-automation.lua","history.lua","fleet/monitor.lua","fleet/agent.lua","lib/state.lua","colony-exporter/delivery.example.json"}) do
   assert(entries[root.."/"..path],"Missing installed file: "..path)
 end
 assert(not entries[stage] and not entries[backup] and downloads>0)
