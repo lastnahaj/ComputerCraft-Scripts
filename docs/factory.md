@@ -31,12 +31,15 @@ Copy `/igs-control/alerts.example.json` to `/igs-control-data/alerts.json`, then
 | --- | --- | --- |
 | `stock` | `item`, `minimum` | Stored item count is below the minimum |
 | `power` | `minimum` | Energy Detector transfer rate or stored energy is below the minimum |
+| `fluid` | `slot`, `minimum` | Fluid or coolant in the specified tank slot is below the minimum in mB |
 | `disconnect` | None | Named peripheral is disconnected |
 | `scada` | `side` | A Redstone Relay input is asserted |
 
 An Energy Detector threshold is in FE/t. Other energy devices use their native stored-energy units. See [SCADA relay wiring](scada.md) for signals. Rules show unknown when a required sample is unavailable.
 
 Optional chat is off in the example. Set `chat.enabled`, the Chat Box peripheral, and the recipient's player name. On newer Chat Boxes using the options-table API, set `chat.api` to `"options"`. Alerts notify on activation, with at least 30 seconds between messages. An alert that clears before its queued message is sent drops out of the queue.
+
+The **Log** button shows the last 128 triggered or cleared alerts. The log is kept in `/igs-control-data/alert-history.json`. Use `igs-control/setup.lua edit alerts` to edit rules and chat settings from the computer.
 
 [Advanced Peripherals Chat Box](https://docs.advanced-peripherals.de/0.8/peripherals/chat_box/)
 
@@ -81,3 +84,17 @@ On each turtle, install the suite and run `igs-control/fleet/agent.lua <monitor 
 A turtle is marked offline after 35 seconds without a report. Use a trusted network. The monitor filters reports by sender ID, and Rednet IDs are unauthenticated.
 
 [CC: Tweaked Rednet](https://tweaked.cc/module/rednet.html) · [Turtle API](https://tweaked.cc/module/turtle.html)
+
+## Background services
+
+Run `igs-control/setup.lua services` and edit `/igs-control-data/services.json`. Enable the runner and each service you want. Restock requires a bridge name in this file. The individual module configurations still determine whether an automation service can move items.
+
+| Command | Use |
+| --- | --- |
+| `igs-control/services.lua start` | Start a background tab on an Advanced Computer, or start services with the launcher on a basic computer |
+| `igs-control/services.lua headless` | Keep a dedicated computer running services |
+| `igs-control/services.lua status` | List services and their last status |
+| `igs-control/services.lua stop` | Stop the service supervisor |
+| `igs-control/setup.lua boot` | Add `/startup/igs-services.lua` to start configured services on reboot |
+
+The runner retries failed applications after 30 seconds. On a basic computer, use **Headless** mode on a dedicated computer if you want the services to keep running after exiting the launcher. Remove the IGS startup entry to disable automatic startup. Restart the runner after editing its services list.

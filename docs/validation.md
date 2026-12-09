@@ -19,7 +19,7 @@ New-Item -ItemType Directory -Path $data | Out-Null
 CraftOS-PC_console.exe --headless --directory $data --mount-ro "igs-src=$repo" --script "$repo/tests/craftos.lua"
 ```
 
-The smoke test uses real CraftOS file, JSON, shell, and terminal APIs. It installs the suite from the read-only mount, creates an example config, verifies that a second setup leaves the edited file intact, runs the launcher, then updates and rolls back. Look for `IGS_SMOKE_PASS`. Append `--args download` to exercise HTTP downloads from the published installer revision.
+The smoke test uses real CraftOS file, JSON, shell, and terminal APIs. It installs the suite from the read-only mount, creates an example config, verifies that a second setup leaves the edited file intact, runs the launcher, edits an alert, exercises service startup and exit, then updates and rolls back. Look for `IGS_SMOKE_PASS`. Append `--args download` to exercise HTTP downloads from the published installer revision.
 
 ## ATM10 test world
 

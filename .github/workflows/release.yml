@@ -1,0 +1,33 @@
+name: Publish release
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: read
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+  publish:
+    needs: validate
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
+            echo "Expected a semantic version tag."
+            exit 1
+          fi
+          archive="igs-control-${RELEASE_TAG}.zip"
+          git archive --format=zip --output="$archive" HEAD atm10 install.lua README.md docs assets tests tools
+          flags=()
+          if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$RELEASE_TAG" --verify-tag --title "IGS Control Suite ${RELEASE_TAG#v}" \
+            --notes-file "docs/releases/${RELEASE_TAG}.md" "${flags[@]}" install.lua "$archive"
