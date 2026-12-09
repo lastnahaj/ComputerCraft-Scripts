@@ -87,6 +87,24 @@ devices.bridge.getItems=function() return {{name="minecraft:glass",amount=-1}} e
 collect()
 assert(calls==1,"Invalid list must not be treated as empty storage")
 
+-- Modern jobs can remain in calculation after the request cooldown expires.
+local slowDone=false
+devices.bridge.getItems=function() return {} end
+devices.bridge.craftItem=function(filter)
+  assert(filter.count==32)
+  calls=calls+1
+  return {isDone=function() return slowDone end}
+end
+loadApp("atm10/stockpile/restock.lua","bridge")
+collect()
+now=now+120000
+collect()
+assert(calls==2,"A calculating job must block another request")
+slowDone=true
+stock=80
+devices.bridge.getItems=function() return {{name="minecraft:glass",amount=stock}} end
+collect()
+assert(calls==2,"Completed request already fulfilled the target")
 -- A legacy bridge with the documented item-only status methods and boolean result.
 types.bridge="rsBridge"
 devices.bridge.listItems=function() return {} end
@@ -98,7 +116,7 @@ devices.bridge.isCraftable,devices.bridge.isCrafting=nil,nil
 devices.bridge.craftItem=function(filter) assert(filter.count==32);calls=calls+1;return true end
 loadApp("atm10/stockpile/restock.lua","bridge")
 collect()
-assert(calls==2,"Legacy request was not submitted")
+assert(calls==3,"Legacy request was not submitted")
 
 local alarm, messages = true,0
 present={relay=true,chat=true,detector=true}

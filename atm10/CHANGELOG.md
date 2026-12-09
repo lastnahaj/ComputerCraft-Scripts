@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Add a setup command for persistent module configurations.
+- Track modern storage bridge crafts during calculation.
+
 - Add Powah Orb recipe queues, opt-in Colony deliveries, retained factory history, and Turtle Fleet telemetry.
 
 - Add AE2 and RS restocking, fluid inventory, factory alerts, and Create monitoring.

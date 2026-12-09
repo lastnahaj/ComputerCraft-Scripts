@@ -1,6 +1,6 @@
 # IGS Control Suite | Upstream audit
 
-Review date: December 8, 2026. This is a targeted static review, not a complete security or runtime audit. The supplied mod list has mod names but not installed version numbers. Every module remains experimental.
+Review date: December 8, 2026. This is a targeted static review, not a complete security or runtime audit. See the [validation guide](../docs/validation.md) for the inspected ATM10 profile and runtime checks.
 
 | Selected project | License checked | Source/dependencies and findings | Decision |
 | --- | --- | --- | --- |

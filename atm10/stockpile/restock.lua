@@ -9,6 +9,7 @@ local config=dofile(fs.combine(root,"lib/config.lua"))
 local storage=dofile(fs.combine(root,"lib/storage.lua"))
 local nextAttempt,position=0,1
 local outcomes={}
+local activeJob,activeId
 
 local function targets(settings)
   if type(settings.targets)~="table" then return nil,"Add an item-to-quantity targets object" end
@@ -24,8 +25,25 @@ local function targets(settings)
   return ids
 end
 
+local function jobState(job)
+  for _,method in ipairs({"hasErrorOccurred","isCalculationNotSuccessful","isCanceled","isDone"}) do
+    if type(job[method])=="function" then
+      local ok,value=pcall(job[method])
+      if not ok then return "Job status unavailable" end
+      if value==true then return method=="isDone" and "Craft completed" or "Craft did not complete",true end
+    end
+  end
+  return "Waiting for submitted craft"
+end
+
 local function manage(ids,settings,counts,now)
   if settings.enabled~=true then return "Preview" end
+  if activeJob then
+    local status,finished=jobState(activeJob)
+    if not finished then return status end
+    outcomes[activeId]=status
+    activeJob,activeId=nil,nil
+  end
   local methods=UI.methods(bridge)
   local craftable=methods.isCraftable and "isCraftable" or methods.isItemCraftable and "isItemCraftable"
   local crafting=methods.isCrafting and "isCrafting" or methods.isItemCrafting and "isItemCrafting"
@@ -51,6 +69,9 @@ local function manage(ids,settings,counts,now)
         local result,err=UI.call(bridge,"craftItem",filter)
         local accepted=result==true or type(result)=="table"
         outcomes[id]=accepted and ("Requested "..filter.count) or tostring(err or "Request rejected")
+        if type(result)=="table" and type(result.isDone)=="function" then
+          activeJob,activeId=result,id
+        end
         return accepted and "Craft requested" or "Craft rejected"
       elseif busy==true then outcomes[id]="Crafting"
       elseif known==false then outcomes[id]="No crafting pattern"
