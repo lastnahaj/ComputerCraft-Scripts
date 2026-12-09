@@ -43,11 +43,12 @@ Favorites are stored per computer. A minus sign before a module name means a fil
 | Module | What it shows | Hardware |
 | --- | --- | --- |
 | Control Center | Power, storage, fission, and device overview | CC: Tweaked computer |
-| Energy, Powah, Mekanism | Energy buffers and available machine readings | Compatible energy device or machine port |
+| Energy, Powah, Mekanism | Energy buffers, measured FE/t, and available machine readings | Compatible energy device, Advanced Peripherals Energy Detector, or machine port |
 | Storage | Searchable item counts | Bridge with `getItems` or `listItems` |
 | Storage / AE2 | Power, storage, and crafting with an optional second screen | ME Bridge. An advanced monitor supports the wide layout. |
 | Stockpile | Inventory counts against targets in a JSON file | Bridge with `getItems` or `listItems` |
 | Colony | Colony requests and a dry-run delivery preview | Colony Integrator with `getRequests` and ME Bridge with `getItems` and `exportItem` |
+| [Mekanism SCADA](docs/scada.md) | Facility alarm and matrix signals | SCADA outputs wired to a CC: Tweaked Redstone Relay |
 | Reactor, Draconic | Read-only reactor and turbine telemetry | Extreme Reactors computer port or Draconic device with `getReactorInfo` |
 | Inventory, Orb Inventory, Apiary / Output | Contents and changes between scans | Exposed inventory with `list` |
 | Diagnostics | Peripheral names, types, and callable methods | CC: Tweaked computer |

@@ -36,6 +36,10 @@ Wide displays show a category sidebar and application cards. Small monitors use 
 
 ![Mekanism dashboard](../assets/screens/mekanism.png)
 
+### Mekanism SCADA
+
+![SCADA annunciator inputs showing a simulated facility alarm](../assets/screens/scada.png)
+
 ### Extreme Reactors
 
 ![Extreme Reactors dashboard](../assets/screens/reactor.png)

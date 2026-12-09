@@ -1,5 +1,5 @@
 -- IGS Control Suite | pinned installer, no executable remote manifest
-local revision="a01788e1086d4641d67682412ab48b689a438400"
+local revision="44f46045adad61f5bde254d877f26f19460c8f2e"
 local base="https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/"..revision.."/atm10/"
 local target="/igs-control"
 local stage="/igs-control.stage"
@@ -26,6 +26,8 @@ local files={
   "lib/preferences.lua",
   "lib/registry.lua",
   "power-monitor.lua",
+  "scada/example.json",
+  "scada/monitor.lua",
   "stockpile/LICENSE",
   "stockpile/preview.lua",
   "stockpile/targets.example.json",
