@@ -1177,7 +1177,7 @@ local function renderMonitor()
     monitor.clear()
 
     clearRow(monitor, 1, w, DASH_COLORS.titleBg)
-    local title = "AE2 COLONY EXPORTER"
+    local title = "IGS | COLONY EXPORTER"
     local mode = CONFIG.dryRun and "DRY RUN" or "LIVE"
     writeAt(monitor, 2, 1, fit(title, math.max(1, w - #mode - 4)),
         DASH_COLORS.title, DASH_COLORS.titleBg)

@@ -117,7 +117,7 @@ end
 local function draw()
   local w,h=screen.getSize()
   bg(colors.black);screen.clear()
-  bg(colors.blue);line(1,(" IGS | ATM10 | "..tabs[tab]..string.rep(" ",w)),colors.white)
+  bg(colors.blue);line(1,(" IGS Control | "..tabs[tab]..string.rep(" ",w)),colors.white)
   bg(colors.black)
   if h<7 then line(2,"Use a larger display.",colors.orange);return end
   line(2,("Device %d/%d"):format(#names==0 and 0 or index,#names),colors.cyan)

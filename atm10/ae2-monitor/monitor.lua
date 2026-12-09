@@ -734,7 +734,7 @@ local function drawTopItems(x, y, w, rows)
         local amtStr = fmtAmt(it.amount)
         writeAt(x, row, name, TH.value, TH.bg)
         writeAt(x + nameW + 1, row,
-            string.rep(" ", amtW - #amtStr) .. amtStr,
+            string.rep(" ", math.max(0, amtW - #amtStr)) .. amtStr,
             inf and TH.inf or TH.label, TH.bg)
         local frac = inf and 1 or (it.amount / maxReal)
         local col  = inf and TH.inf
@@ -750,10 +750,10 @@ local function drawFooter(w, h, centerText)
 
     local tpsColor = state.tps >= 19 and TH.good
                   or (state.tps >= 15 and TH.okay or TH.bad)
-    local tpsStr = string.format("TPS %.1f", state.tps)
+    local tpsStr = string.format("Est TPS %.1f", state.tps)
     writeAt(2, h - 1, tpsStr, tpsColor, TH.panel)
     writeAt(2 + #tpsStr + 1, h - 1,
-        string.format("%dms", math.floor(state.mspt + 0.5)), TH.value, TH.panel)
+        string.format("~%dms", math.floor(state.mspt + 0.5)), TH.value, TH.panel)
     local right = textutils.formatTime(os.time(), false)
     if state.players ~= nil then right = state.players .. "p " .. right end
     writeAt(w - #right, h - 1, right, TH.value, TH.panel)
@@ -769,7 +769,7 @@ end
 
 --============================== screens =====================================
 local function drawPrimary(w, h)
-    clearScreen(); drawTitle(w, "ME SYSTEM MONITOR")
+    clearScreen(); drawTitle(w, "IGS | AE2 RESOURCE MONITOR")
     local y = 3
     if w >= CONFIG.twoColMinWidth then
         local colW = math.floor(w / 2) - 2
@@ -835,7 +835,7 @@ local function drawCombinedList(x, y, w, rows)
 end
 
 local function drawSecondary(w, h)
-    clearScreen(); drawTitle(w, "CRAFTING & ACTIVITY")
+    clearScreen(); drawTitle(w, "IGS | CRAFTING & ACTIVITY")
     local y = 3
     local avail = (h - 2) - y
     y = drawCraftJobs(2, y, w - 2, math.floor(avail * 0.40)) + 1
