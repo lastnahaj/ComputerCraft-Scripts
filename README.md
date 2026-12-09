@@ -24,6 +24,14 @@ igs-control/launcher.lua monitor_0
 
 A directly attached monitor may be named by its side (for example, `right`). Wired modems must expose devices. The installer stages and syntax-checks all Lua modules against the pinned revision before replacing /igs-control. An existing installation is retained as /igs-control.backup. If that backup already exists, inspect and move it before updating. The installer never changes startup files. To update, download install.lua again under a new filename or remove the old installer first.
 
+To restore the previous installation after an update, run:
+
+```text
+igs-install.lua rollback
+```
+
+The command uses the local backup and saves the displaced installation at `/igs-control.rollback`. If an earlier failed install left `/igs-control.stage`, move that folder before running rollback.
+
 ## Touch controls
 
 - Tap a program or peripheral to select it. Use the bottom navigation row to page, refresh, change the session polling rate or exit when available.

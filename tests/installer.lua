@@ -20,7 +20,9 @@ fs = {
   end,
   move=function(from,to)
     assert(entries[from] and not entries[to])
-    if from==stage and failedMove then error("Mock promotion failure") end
+    if from==stage and failedMove==true or from==backup and failedMove=="rollback" then
+      error("Mock promotion failure")
+    end
     local moved={}
     for path, value in pairs(entries) do
       if path==from or path:sub(1,#from+1)==from.."/" then moved[path]=value end
@@ -62,6 +64,16 @@ assert(not entries[stage] and not entries[backup] and downloads>0)
 run(true)
 assert(entries[root.."/launcher.lua"]~="previous launcher")
 assert(entries[backup.."/launcher.lua"]=="previous launcher")
+local updated=entries[root.."/launcher.lua"]
+failedMove="rollback"
+local ok=pcall(install,"rollback")
+assert(not ok and entries[root.."/launcher.lua"]==updated and entries[backup.."/launcher.lua"]=="previous launcher")
+failedMove=nil
+local updateDownloads=downloads
+install("rollback")
+assert(entries[root.."/launcher.lua"]=="previous launcher")
+assert(entries[root..".rollback/launcher.lua"]==updated and not entries[backup])
+assert(downloads==updateDownloads)
 run(true,true)
 assert(entries[root.."/launcher.lua"]=="previous launcher" and not entries[backup])
 run(true,false,true)

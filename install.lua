@@ -30,6 +30,32 @@ local files={
   "stockpile/targets.example.json",
   "storage-browser.lua",
 }
+local action = (...)
+if action == "rollback" then
+  assert(not fs.exists(stage), "Move the staging folder before rolling back: "..stage)
+  assert(fs.isDir(backup), "Previous installation not found: "..backup)
+  if not fs.exists(target) then
+    fs.move(backup, target)
+  else
+    assert(fs.isDir(target), "Install path is not a directory")
+    local displaced = target..".rollback"
+    assert(not fs.exists(displaced), "Move the previous rollback folder first: "..displaced)
+    fs.move(target, displaced)
+    local restored, reason = pcall(fs.move, backup, target)
+    if not restored then
+      local recovered, recoveryError = pcall(fs.move, displaced, target)
+      if not recovered then
+        error("Restore failed: "..tostring(reason)..". Installation retained at "..displaced
+          ..": "..tostring(recoveryError), 0)
+      end
+      error("Restore failed: "..tostring(reason), 0)
+    end
+    print("Displaced installation retained at "..displaced)
+  end
+  print("Restored previous installation. Run: igs-control/launcher.lua")
+  return
+end
+assert(action == nil, "Usage: run the installer without arguments, or use rollback")
 assert(http and http.get,"Enable HTTP in CC:Tweaked")
 if fs.exists(stage) then error("Existing staging folder: "..stage.."; inspect and remove it before retrying.",0) end
 if fs.exists(backup) then error("Existing backup: "..backup.."; inspect and move it before updating.",0) end
