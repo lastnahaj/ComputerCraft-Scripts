@@ -1,5 +1,5 @@
 -- IGS Control Suite | pinned installer, no executable remote manifest
-local revision="4bcc4caa919a022c7a6b37a18968efb3f4b6bb6f"
+local revision="65438d1cb19acaa7cc1fdb4e4c41d347e594f371"
 local base="https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/"..revision.."/atm10/"
 local target="/igs-control"
 local stage="/igs-control.stage"
