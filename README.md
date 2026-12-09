@@ -44,17 +44,33 @@ The launcher marks modules with **+** when their files and detected peripherals 
 | IGS Energy | Generic energy buffer gauges and detected power devices |
 | IGS Powah | Detected Powah energy and reactor telemetry |
 | IGS Mekanism | Available fission, fusion, turbine and induction readings |
-| AE2 Resource Monitor | Upstream graphical network dashboard with dual-monitor support |
-| ME / RS Storage Browser | Search/filter item list by registry ID or display name |
-| MineColonies Preview | Upstream colony request analysis, enforced dry-run |
-| Extreme Reactors | Read-only reactor and turbine telemetry |
-| Draconic Reactor | Local wired telemetry, field and saturation gauges |
-| ME Stockpile Preview | Registry-ID stock target gauges, no craft submissions |
-| Powah Orb Inventory | Generic inventory reader for exposed orb or output inventory |
-| Apiary / Farm Output | Generic inventory reader for chosen farm output |
+| IGS Storage / AE2 | Upstream graphical network dashboard with dual-monitor support |
+| IGS Storage | Search/filter item list by registry ID or display name |
+| IGS Colony | Upstream colony request analysis, enforced dry-run |
+| IGS Reactor | Read-only reactor and turbine telemetry |
+| IGS Draconic | Local wired telemetry, field and saturation gauges |
+| IGS Stockpile | Registry-ID stock target gauges, no craft submissions |
+| IGS Powah / Orb Inventory | Generic inventory reader for exposed orb or output inventory |
+| IGS Apiary / Output | Generic inventory reader for chosen farm output |
 | IGS Inventory | Inventory contents and net snapshot changes |
+| IGS Diagnostics | Connected peripheral names, types and exposed methods |
 
 Powah Orb Inventory and Apiary / Farm Output are presets for the generic inventory reader, not implementations of the upstream automation systems.
+
+## Peripheral compatibility
+
+These are launcher requirements. Installed mod versions and live ATM10 behavior still need verification.
+
+| Modules | Required hardware or capabilities |
+| --- | --- |
+| Control Center, Diagnostics | CC: Tweaked computer |
+| Energy | An exposed energy buffer or a recognized power device |
+| Powah, Mekanism | A device recognized by the matching integration |
+| Storage, Stockpile | A storage bridge exposing `getItems` or `listItems` |
+| Storage / AE2 | Advanced monitor and an AE2 ME Bridge |
+| Colony | Colony Integrator with `getRequests` and ME Bridge with `getItems` and `exportItem`. Preview mode leaves exports disabled. |
+| Reactor, Draconic | Compatible exposed Extreme Reactors computer port or Draconic device with `getReactorInfo` |
+| Orb Inventory, Apiary / Output, Inventory | Inventory peripheral exposing `list` |
 
 ## Configuration and safety
 
