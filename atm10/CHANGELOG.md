@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add AE2 and RS restocking, fluid inventory, factory alerts, and Create monitoring.
+
 - Add a Mekanism SCADA annunciator viewer and Energy Detector FE/t readings.
 
 - Align telemetry readings and capacity bars across dashboards.

@@ -1,0 +1,8 @@
+{
+  "enabled": false,
+  "batch": 64,
+  "targets": {
+    "minecraft:glass": 512,
+    "minecraft:iron_ingot": 128
+  }
+}

@@ -34,6 +34,16 @@ function R.power(device, profile)
     or R.energyMeter(device) or (m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy))
 end
 
+function R.createDevice(device)
+  local m=device.methods
+  if m.getStationName and m.isTrainPresent then return "station" end
+  for kind in pairs(device.types) do
+    local lower=kind:lower()
+    if lower=="create_speedometer" and m.getSpeed then return "speed" end
+    if lower=="create_stressometer" and m.getStress and m.getStressCapacity then return "stress" end
+  end
+end
+
 local function requirement(message, matches)
   return {message = message, matches = matches}
 end
@@ -72,6 +82,11 @@ R.apps = {
   {id="orb", name="IGS Powah | Orb Inventory", category="Resource Production", path="inventory-monitor.lua", mode="inventory", requirements={inventory}},
   {id="apiary", name="IGS Apiary | Output", category="Resource Production", path="inventory-monitor.lua", mode="inventory", requirements={inventory}},
   {id="inventory", name="IGS Inventory", category="Resource Production", path="inventory-monitor.lua", mode="inventory", requirements={inventory}},
+  {id="restock", name="IGS Stockpile Restock", category="Automation", path="stockpile/restock.lua", mode="restock", requirements={bridge}},
+  {id="fluids", name="IGS Fluid Inventory", category="Storage", path="fluids.lua"},
+  {id="alerts", name="IGS Factory Alerts", category="System Tools", path="alerts.lua"},
+  {id="create", name="IGS Create", category="Resource Production", path="create-monitor.lua",
+    requirements={requirement("Connect a Create station or gauge", R.createDevice)}},
 }
 
 function R.scan()

@@ -1,0 +1,141 @@
+local realDofile = dofile
+local now = 100000
+os.epoch = function() return now end
+local present, devices, types, settings, collect
+local UI = {}
+colors={orange=2,lightGray=256,red=16384,cyan=512}
+
+function UI.loop(_,_,poll) collect=poll end
+function UI.row(label,value) return {label,tostring(value)} end
+function UI.heading(label) return {label} end
+UI.metric=UI.row
+UI.value=tostring
+function UI.call(name,method,...)
+  local fn=devices[name] and devices[name][method]
+  if not fn then return nil,"Unsupported" end
+  local ok,value,err=pcall(fn,...)
+  if ok then return value,err end
+  return nil,value
+end
+function UI.first(name,methods)
+  for _,method in ipairs(methods) do
+    local value=UI.call(name,method)
+    if value~=nil then return value end
+  end
+end
+function UI.methods(name) return devices[name] or {} end
+
+fs = {getDir=function(path) return path:match("^(.*)/[^/]+$") end,combine=function(a,b) return a.."/"..b end}
+peripheral = {
+  isPresent=function(name) return present[name]==true end,
+  hasType=function(name,kind) return present[name]==true and types[name]==kind end,
+}
+dofile=function(path)
+  if path=="atm10/lib/panel.lua" then return UI end
+  if path=="atm10/lib/config.lua" then
+    local config=realDofile(path)
+    config.read=function() return settings end
+    return config
+  end
+  return realDofile(path)
+end
+local function loadApp(path,...)
+  shell={getRunningProgram=function() return path end}
+  assert(loadfile(path))(...)
+  assert(collect)
+end
+
+local stock, calls, jobs, busy = 0,0,{},false
+present={bridge=true}
+types={bridge="me_bridge"}
+devices={bridge={
+  getItems=function()
+    return stock>0 and {{name="minecraft:glass",amount=stock}} or {}
+  end,
+  isOnline=function() return true end,
+  getCraftingTasks=function() return jobs end,
+  isCraftable=function(filter) assert(filter.name=="minecraft:glass");return true end,
+  isCrafting=function() return busy end,
+  craftItem=function(filter)
+    assert(filter.name=="minecraft:glass" and filter.count==32)
+    calls=calls+1
+    return {id=calls}
+  end,
+}}
+settings={enabled=false,targets={["minecraft:glass"]=80},batch=32}
+loadApp("atm10/stockpile/restock.lua","bridge")
+collect()
+assert(calls==0,"Preview attempted crafting")
+settings.enabled=true
+collect()
+collect()
+assert(calls==1,"Expected one capped request with duplicate scan suppression")
+now=now+60000
+jobs={{id=1}}
+collect()
+assert(calls==1,"Expected active job to block submission")
+jobs={}
+busy=true
+collect()
+assert(calls==1,"Expected item crafting check to block submission")
+busy=false
+stock=100
+collect()
+assert(calls==1,"Expected fulfilled target to skip crafting")
+stock=0
+devices.bridge.getItems=function() return {{name="minecraft:glass",amount=-1}} end
+collect()
+assert(calls==1,"Invalid list must not be treated as empty storage")
+
+-- A legacy bridge with the documented item-only status methods and boolean result.
+types.bridge="rsBridge"
+devices.bridge.listItems=function() return {} end
+devices.bridge.getItems=nil
+devices.bridge.getCraftingTasks=nil
+devices.bridge.isItemCraftable=devices.bridge.isCraftable
+devices.bridge.isItemCrafting=devices.bridge.isCrafting
+devices.bridge.isCraftable,devices.bridge.isCrafting=nil,nil
+devices.bridge.craftItem=function(filter) assert(filter.count==32);calls=calls+1;return true end
+loadApp("atm10/stockpile/restock.lua","bridge")
+collect()
+assert(calls==2,"Legacy request was not submitted")
+
+local alarm, messages = true,0
+present={relay=true,chat=true,detector=true}
+types={relay="redstone_relay",chat="chat_box",detector="energy_detector"}
+devices={
+  relay={getInput=function(side) assert(side=="front");return alarm end},
+  detector={getTransferRate=function() return 500 end},
+  chat={sendMessageToPlayer=function(message,player)
+    assert(message=="Active: SCADA" and player=="Operator")
+    messages=messages+1
+    return true
+  end},
+}
+settings={chat={enabled=true,peripheral="chat",player="Operator"},rules={
+  {kind="scada",label="SCADA",peripheral="relay",side="front"},
+  {kind="power",label="Power",peripheral="detector",minimum=1},
+}}
+loadApp("atm10/alerts.lua")
+collect()
+collect()
+assert(messages==1,"An unchanged alert should not be repeated")
+alarm=false;collect()
+alarm=true;collect()
+assert(messages==1,"Cooldown should suppress a second notification")
+now=now+30000;collect()
+assert(messages==2,"Queued alert should send after cooldown")
+devices.chat.sendMessageToPlayer=nil
+devices.chat.sendMessage=function(message,options)
+  assert(message=="Active: SCADA" and options.player=="Operator")
+  messages=messages+1
+  return true
+end
+alarm=false;collect()
+alarm=true;now=now+30000;collect()
+assert(messages==2,"Unknown chat API must not broadcast")
+settings.chat.api="options"
+now=now+30000;collect()
+assert(messages==3,"Expected targeted modern chat notification")
+
+print("Restocking safeguards and targeted alert transitions passed")

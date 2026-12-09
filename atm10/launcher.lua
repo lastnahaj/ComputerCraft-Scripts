@@ -54,6 +54,8 @@ local descriptions={
   ae2="Network dashboard", stockpile="Target levels", colony="Requests and deliveries",
   scada="Facility alarm signals", reactor="Reactor and turbine", draconic="Reactor telemetry", orb="Exposed inventory",
   apiary="Production inventory", inventory="Stock and changes",
+  restock="Craft to stock targets", fluids="Tanks and coolant",
+  alerts="Factory conditions", create="Trains and kinetics",
 }
 local function layout()
   local w,h=screen.getSize()
@@ -191,9 +193,10 @@ end
 
 local function arguments(app)
   local monitor = name or ""
-  if app.mode=="stock" or app.mode=="storage" then
+  if app.mode=="stock" or app.mode=="storage" or app.mode=="restock" then
     local bridge = choose("Storage bridge",registry.candidates(devices,app.requirements[1].matches))
     if not bridge then return end
+    if app.mode=="restock" then return {bridge,monitor} end
     if app.mode=="stock" then
       if name then UI.band(screen,2,"Enter target path on computer",colors.white,colors.gray) end
       write("Target JSON path (blank = example): ")

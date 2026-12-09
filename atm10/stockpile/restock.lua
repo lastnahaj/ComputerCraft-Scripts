@@ -1,0 +1,83 @@
+-- IGS Control Suite | AE2 and Refined Storage restocking
+local bridge,monitor,path=...
+assert(bridge,"Usage: restock <bridge> [monitor] [config]")
+if monitor=="" then monitor=nil end
+path=path or "/igs-control-data/restock.json"
+local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
+local UI=dofile(fs.combine(root,"lib/panel.lua"))
+local config=dofile(fs.combine(root,"lib/config.lua"))
+local storage=dofile(fs.combine(root,"lib/storage.lua"))
+local nextAttempt,position=0,1
+local outcomes={}
+
+local function targets(settings)
+  if type(settings.targets)~="table" then return nil,"Add an item-to-quantity targets object" end
+  local ids={}
+  for id,amount in pairs(settings.targets) do
+    if not config.item(id) or not config.amount(amount) or amount>1000000000 then
+      return nil,"Targets require item IDs and whole amounts"
+    end
+    ids[#ids+1]=id
+  end
+  if #ids==0 or #ids>128 then return nil,"Configure between 1 and 128 targets" end
+  table.sort(ids)
+  return ids
+end
+
+local function manage(ids,settings,counts,now)
+  if settings.enabled~=true then return "Preview" end
+  local methods=UI.methods(bridge)
+  local craftable=methods.isCraftable and "isCraftable" or methods.isItemCraftable and "isItemCraftable"
+  local crafting=methods.isCrafting and "isCrafting" or methods.isItemCrafting and "isItemCrafting"
+  if not methods.craftItem or not craftable or not crafting then return "Bridge cannot verify crafting status" end
+  if now<nextAttempt then return "Waiting for the next request window" end
+  if methods.getCraftingTasks then
+    local active=UI.call(bridge,"getCraftingTasks")
+    if type(active)~="table" then return "Crafting task list unavailable" end
+    if next(active) then return "Waiting for active bridge jobs" end
+  end
+  for offset=0,#ids-1 do
+    local index=(position+offset-1)%#ids+1
+    local id=ids[index]
+    local deficit=settings.targets[id]-(counts[id] or 0)
+    if deficit>0 then
+      local filter={name=id}
+      local busy=UI.call(bridge,crafting,filter)
+      local known=UI.call(bridge,craftable,filter)
+      if busy==false and known==true then
+        filter.count=math.min(deficit,settings.batch or 64)
+        nextAttempt=now+60000
+        position=index%#ids+1
+        local result,err=UI.call(bridge,"craftItem",filter)
+        local accepted=result==true or type(result)=="table"
+        outcomes[id]=accepted and ("Requested "..filter.count) or tostring(err or "Request rejected")
+        return accepted and "Craft requested" or "Craft rejected"
+      elseif busy==true then outcomes[id]="Crafting"
+      elseif known==false then outcomes[id]="No crafting pattern"
+      else outcomes[id]="Crafting status unavailable" end
+    end
+  end
+  return "Monitoring targets"
+end
+
+local function collect()
+  local settings,err=config.read(path)
+  if not settings then return {UI.heading("Restocking setup"),{err,colors.orange}} end
+  local ids,problem=targets(settings)
+  if not ids then return {{problem,colors.orange}} end
+  if settings.batch~=nil and (not config.amount(settings.batch) or settings.batch<1 or settings.batch>1024) then
+    return {{"Batch size must be a whole number from 1 to 1024",colors.orange}}
+  end
+  local counts,scanError=storage.snapshot(UI,bridge)
+  if not counts then return {{scanError,colors.orange}} end
+  local state=manage(ids,settings,counts,os.epoch("utc"))
+  local rows={UI.heading(bridge),UI.row("Restocking",state)}
+  for _,id in ipairs(ids) do
+    local have,want=counts[id] or 0,settings.targets[id]
+    local suffix=have<want and (" | "..(outcomes[id] or "Low")) or ""
+    rows[#rows+1]=UI.row(id,UI.value(have).."/"..UI.value(want)..suffix,have<want and colors.orange)
+  end
+  return rows
+end
+
+UI.loop("Stockpile Restock",monitor,collect,30,{status="Stock targets"})

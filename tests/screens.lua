@@ -107,6 +107,10 @@ local items={
 }
 local function writesForbidden() error("Preview attempted a machine write") end
 local catalog={
+  fluid_tank_0=device("fluid_storage",{tanks={[1]={name="minecraft:water",amount=1200},[3]={name="minecraft:lava",amount=6400}}}),
+  create_station_0=device("Create_TrainStation",{getStationName="Factory Junction",isTrainPresent=true,getTrainName="Foundry Express"}),
+  speedometer_0=device("Create_Speedometer",{getSpeed=128}),
+  stressometer_0=device("Create_Stressometer",{getStress=3200,getStressCapacity=8192}),
   energy_detector_0=device("energy_detector",{getTransferRate=2840,getTransferRateLimit=12000}),
   redstone_relay_0=device("redstone_relay",{
     getInput=function(side) return side=="front" end,
@@ -163,6 +167,10 @@ local cases={
   {"apiary","inventory-monitor.lua",{"apiary_output_0"},{"apiary_output_0","monitor_0","apiary"},"Apiary Output"},
   {"orb","inventory-monitor.lua",{"orb_output_0"},{"orb_output_0","monitor_0","orb"},"Orb Inventory"},
   {"scada","scada/monitor.lua",{"redstone_relay_0"},{"monitor_0","atm10/scada/example.json"},"ASSERTED"},
+  {"restock","stockpile/restock.lua",{"me_bridge_0"},{"me_bridge_0","monitor_0","atm10/stockpile/restock.example.json"},"Preview"},
+  {"fluids","fluids.lua",{"fluid_tank_0"},{"monitor_0","atm10/fluids.example.json"},"LOW"},
+  {"alerts","alerts.lua",{"me_bridge_0","redstone_relay_0"},{"monitor_0","atm10/alerts.example.json"},"SCADA facility alarm"},
+  {"create","create-monitor.lua",{"create_station_0","speedometer_0","stressometer_0"},{"monitor_0"},"Foundry Express"},
   {"diagnostics","diagnostics.lua",{"me_bridge_0","battery_0","factory_chest_0"},{"monitor_0"},"Connected devices"},
 }
 local originalPrint=print
@@ -215,6 +223,17 @@ local function run(case,geometry,actions)
   textutils={
     formatTime=function() return "12:00" end,serialize=function() return "{}" end,
     unserializeJSON=function(data)
+      if data:find('"targets"',1,true) then
+        return {enabled=false,batch=64,targets={["minecraft:glass"]=512,["minecraft:iron_ingot"]=128}}
+      end
+      if data:find('"fluid_tank_0"',1,true) then return {fluid_tank_0={["1"]=4000}} end
+      if data:find('"rules"',1,true) then
+        return {rules={
+          {label="Glass stock",kind="stock",peripheral="me_bridge_0",item="minecraft:glass",minimum=128},
+          {label="SCADA facility alarm",kind="scada",peripheral="redstone_relay_0",side="front"},
+          {label="Storage bridge",kind="disconnect",peripheral="offline_bridge"},
+        }}
+      end
       if data:find('"F_ALARM"',1,true) then
         return {
           F_ALARM={relay="redstone_relay_0",side="front"},
@@ -305,7 +324,8 @@ end
 for _,case in ipairs(cases) do
   run(case,{72,17,capture=true})
 end
-run(cases[1],{72,17},{{x=26},{expect="9-15 of 15",absent="Stockpile",capture="launcher-more"}})
+run(cases[1],{72,17},{{x=26},{expect="9-16 of 19",absent="Control Center",capture="launcher-more",x=26},
+  {expect="17-19 of 19",absent="Colony",capture="launcher-last"}})
 run(cases[2],{32,9},{{resize={24,8}},{expect="Control Center"}})
 run(cases[7],{72,17},{{x=47},{expect="A-Z",x=58},{expect='matching "iron"'}})
 run(cases[8],{72,17},{{x=57},{expect="Low stock"}})
