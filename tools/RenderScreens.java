@@ -40,7 +40,7 @@ class RenderScreens {
         try {
             graphics.setColor(new Color(0x334155));
             graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
-            graphics.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 16));
+            graphics.setFont(new Font("Consolas", Font.PLAIN, 16));
             graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,
                                       RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
             for (int index = 0; index < columns * rows; index++) {

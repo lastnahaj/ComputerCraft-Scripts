@@ -31,7 +31,7 @@ Run `igs-install.lua rollback` to restore the backup. The newer copy moves to `/
 
 | Action | Touch or mouse | Keyboard |
 | --- | --- | --- |
-| Browse a category | Tap the category at the top | Tab |
+| Browse a category | Tap the sidebar or the category at the top | Tab |
 | Open a module | Tap its name | Arrow keys, then Enter |
 | Save or remove a favorite | Tap the `+` or `*` at the end of its row | F on the selected row |
 | Close the launcher | Exit | Q |

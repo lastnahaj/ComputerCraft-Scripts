@@ -8,6 +8,8 @@ These captures come from the Lua screens running against sample peripherals in a
 
 ### Launcher
 
+Wide displays show a category sidebar and application cards. Small monitors use the compact list.
+
 ![Launcher main screen](../assets/screens/launcher.png)
 
 ### Control Center
