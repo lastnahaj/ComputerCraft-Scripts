@@ -4,7 +4,7 @@
 
 Watch power, storage, machines, and colony requests from an in-game ComputerCraft terminal or monitor. The suite targets All the Mods 10. Peripheral support depends on the installed mod builds, and live ATM10 validation is pending.
 
-[Install](#install) · [Launcher controls](#launcher-controls) · [Modules](#modules) · [Changelog](atm10/CHANGELOG.md)
+[Install](#install) · [Screen previews](docs/screens.md) · [Launcher controls](#launcher-controls) · [Modules](#modules) · [Changelog](atm10/CHANGELOG.md)
 
 ## Install
 
@@ -36,7 +36,7 @@ Run `igs-install.lua rollback` to restore the backup. The newer copy moves to `/
 | Save or remove a favorite | Tap the `+` or `*` at the end of its row | F on the selected row |
 | Close the launcher | Exit | Q |
 
-Favorites are stored per computer. A minus sign before a module name means a file or peripheral is missing. Select that row to see which requirement is missing. Search text and custom stockpile paths use the computer keyboard.
+Favorites are stored per computer. A minus sign before a module name means a file or peripheral is missing. Select that row to see which requirement is missing. Use the dashboard buttons to scan or change views. Storage opens its search prompt with **Find** or F. Enter search text and stockpile paths on the computer keyboard.
 
 ## Modules
 
@@ -45,7 +45,7 @@ Favorites are stored per computer. A minus sign before a module name means a fil
 | Control Center | Power, storage, fission, and device overview | CC: Tweaked computer |
 | Energy, Powah, Mekanism | Energy buffers and available machine readings | Compatible energy device or machine port |
 | Storage | Searchable item counts | Bridge with `getItems` or `listItems` |
-| Storage / AE2 | Network dashboard with an optional second screen | ME Bridge and advanced monitor |
+| Storage / AE2 | Power, storage, and crafting with an optional second screen | ME Bridge. An advanced monitor supports the wide layout. |
 | Stockpile | Inventory counts against targets in a JSON file | Bridge with `getItems` or `listItems` |
 | Colony | Colony requests and a dry-run delivery preview | Colony Integrator with `getRequests` and ME Bridge with `getItems` and `exportItem` |
 | Reactor, Draconic | Read-only reactor and turbine telemetry | Extreme Reactors computer port or Draconic device with `getReactorInfo` |

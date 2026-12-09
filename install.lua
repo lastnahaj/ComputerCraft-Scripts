@@ -1,5 +1,5 @@
 -- IGS Control Suite | pinned installer, no executable remote manifest
-local revision="ee46ef4bd43e91c1fccd4da70518bb5bd471f3c3"
+local revision="4bcc4caa919a022c7a6b37a18968efb3f4b6bb6f"
 local base="https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/"..revision.."/atm10/"
 local target="/igs-control"
 local stage="/igs-control.stage"
@@ -78,10 +78,13 @@ local function fetch(path)
   local f=assert(fs.open(output,"w"),"Unable to write "..output)
   f.write(body);f.close()
 end
-print("IGS Control Suite | development build")
+print("IGS Control Suite / Setup")
 print("Revision: "..revision:sub(1,12))
 local ok,err=pcall(function()
-  for i,path in ipairs(files) do print(i.."/"..#files.." "..path);fetch(path) end
+  for i,path in ipairs(files) do
+    fetch(path)
+    if i%5==0 or i==#files then print(("  %d/%d files staged"):format(i,#files)) end
+  end
 end)
 if not ok then
   printError(err)
@@ -98,6 +101,7 @@ if not moved then
   printError("Install failed: "..tostring(moveErr))
   return
 end
-print("Installed. Run: igs-control/launcher.lua")
+print("Installed to "..target)
+print("Open the launcher: igs-control/launcher.lua")
 if fs.exists(backup) then print("Previous install retained at "..backup) end
 print("No startup or machine changes made.")
