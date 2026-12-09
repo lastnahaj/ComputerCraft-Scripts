@@ -107,6 +107,12 @@ local items={
 }
 local function writesForbidden() error("Preview attempted a machine write") end
 local catalog={
+  energy_detector_0=device("energy_detector",{getTransferRate=2840,getTransferRateLimit=12000}),
+  redstone_relay_0=device("redstone_relay",{
+    getInput=function(side) return side=="front" end,
+    getAnalogInput=function(side) assert(side=="left");return 10 end,
+    setOutput=writesForbidden,setAnalogOutput=writesForbidden,
+  }),
   battery_0=device("energy_storage",{getEnergy=28640000,getEnergyCapacity=40000000}),
   powah_reactor_0=device("uraninite_reactor",{getEnergy=485000,getMaxEnergy=1000000,isRunning=true,
     getFuel=73,getCarbon=45,getRedstone=88,getTemperature=138}),
@@ -144,7 +150,7 @@ local catalog={
 local cases={
   {"launcher","launcher.lua",nil,{"monitor_0"},"Control Suite"},
   {"control-center","control-center.lua",{"battery_0","me_bridge_0","fission_reactor_0"},{"monitor_0"},"Energy buffer"},
-  {"energy","power-monitor.lua",{"battery_0","powah_reactor_0","fission_reactor_0"},{"monitor_0","all"},"battery_0"},
+  {"energy","power-monitor.lua",{"energy_detector_0","battery_0","powah_reactor_0","fission_reactor_0"},{"monitor_0","all"},"Measured transfer"},
   {"powah","power-monitor.lua",{"powah_reactor_0"},{"monitor_0","powah"},"powah_reactor_0"},
   {"mekanism","power-monitor.lua",{"fission_reactor_0"},{"monitor_0","mekanism"},"Burn mB/t"},
   {"ae2","ae2-monitor/monitor.lua",{"me_bridge_0"},{"monitor_0"},"Grid online"},
@@ -156,6 +162,7 @@ local cases={
   {"inventory","inventory-monitor.lua",{"factory_chest_0"},{"factory_chest_0","monitor_0"},"minecraft:iron_ingot"},
   {"apiary","inventory-monitor.lua",{"apiary_output_0"},{"apiary_output_0","monitor_0","apiary"},"Apiary Output"},
   {"orb","inventory-monitor.lua",{"orb_output_0"},{"orb_output_0","monitor_0","orb"},"Orb Inventory"},
+  {"scada","scada/monitor.lua",{"redstone_relay_0"},{"monitor_0","atm10/scada/example.json"},"ASSERTED"},
   {"diagnostics","diagnostics.lua",{"me_bridge_0","battery_0","factory_chest_0"},{"monitor_0"},"Connected devices"},
 }
 local originalPrint=print
@@ -208,6 +215,13 @@ local function run(case,geometry,actions)
   textutils={
     formatTime=function() return "12:00" end,serialize=function() return "{}" end,
     unserializeJSON=function(data)
+      if data:find('"F_ALARM"',1,true) then
+        return {
+          F_ALARM={relay="redstone_relay_0",side="front"},
+          F_MATRIX_CHG={relay="redstone_relay_0",side="left"},
+          U_ALARM={relay="redstone_relay_0",side="right"},
+        }
+      end
       local result={}
       for name,amount in data:gmatch('"([^"]+)":(%d+)') do result[name]=tonumber(amount) end
       return result
@@ -291,7 +305,7 @@ end
 for _,case in ipairs(cases) do
   run(case,{72,17,capture=true})
 end
-run(cases[1],{72,17},{{x=26},{expect="9-14 of 14",absent="Stockpile",capture="launcher-more"}})
+run(cases[1],{72,17},{{x=26},{expect="9-15 of 15",absent="Stockpile",capture="launcher-more"}})
 run(cases[2],{32,9},{{resize={24,8}},{expect="Control Center"}})
 run(cases[7],{72,17},{{x=47},{expect="A-Z",x=58},{expect='matching "iron"'}})
 run(cases[8],{72,17},{{x=57},{expect="Low stock"}})
@@ -299,6 +313,9 @@ run(cases[6],{32,10},{{x=15,expect="71.7%"},{expect="Activity"}})
 run(cases[9],{72,17},{{x=45},{expect="Town Hall"}})
 run({"ae2-wide","ae2-monitor/monitor.lua",{"me_bridge_0"},{"monitor_0"},"Network power"},{84,27,capture=true})
 
+run({"meter-only","power-monitor.lua",{"energy_detector_0"},{"monitor_0","all"},"Measured transfer"},{32,10})
+run({"scada-offline","scada/monitor.lua",{},{"monitor_0","atm10/scada/example.json"},"Relay unavailable"},{72,17})
+run({"scada-unconfigured","scada/monitor.lua",{},{"monitor_0"},"Copy scada/example.json"},{72,17})
 if output then
   local screen=monitor(72,17)
   local mounted={}

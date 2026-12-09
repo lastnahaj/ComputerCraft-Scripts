@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a Mekanism SCADA annunciator viewer and Energy Detector FE/t readings.
+
 - Align telemetry readings and capacity bars across dashboards.
 - Add touch views for storage sorting, inventory changes, stock shortages, and colony exceptions.
 - Add an AE2 layout for smaller displays and terminals.

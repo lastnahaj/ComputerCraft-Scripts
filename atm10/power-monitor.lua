@@ -28,6 +28,12 @@ local function collect()
         buffer.cardLabel=n
         rows[#rows+1]=buffer
       end
+      if registry.energyMeter(device) then
+        local rate=P.call(n,"getTransferRate")
+        if type(rate)~="number" or rate~=rate or rate<0 or rate==math.huge then rate=nil end
+        rows[#rows+1]=P.metric("Measured transfer (FE/t)",rate)
+        if m.getTransferRateLimit then add("Transfer limit (FE/t)",P.call(n,"getTransferRateLimit")) end
+      end
       if fission then
         add("Running",P.call(n,"getStatus"));add("Temperature K",P.call(n,"getTemperature"))
         local damage=P.call(n,"getDamagePercent");add("Damage %",damage,type(damage)=="number" and damage>0 and colors.red or colors.white)

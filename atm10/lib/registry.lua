@@ -15,6 +15,10 @@ local function meBridge(device)
   return hasType(device, "me_bridge", "meBridge")
 end
 
+function R.energyMeter(device)
+  return device.types.energy_detector and device.methods.getTransferRate
+end
+
 function R.power(device, profile)
   local key, m = device.key, device.methods
   local powah = key:find("powah", 1, true) or key:find("uraninite_reactor", 1, true)
@@ -27,7 +31,7 @@ function R.power(device, profile)
     return fission or fusion or induction or turbine or key:find("mekanism", 1, true)
   end
   return powah or fission or fusion or induction or turbine
-    or (m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy))
+    or R.energyMeter(device) or (m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy))
 end
 
 local function requirement(message, matches)
@@ -56,6 +60,7 @@ R.apps = {
         return hasType(d, "colony_integrator", "colonyIntegrator") and d.methods.getRequests
       end)
     }},
+  {id="scada", name="IGS Mekanism SCADA", category="Reactors", path="scada/monitor.lua"},
   {id="reactor", name="IGS Reactor", category="Reactors", path="extreme-reactors/monitor.lua",
     requirements={requirement("Connect an Extreme Reactors computer port", function(d)
       local m = d.methods

@@ -52,7 +52,7 @@ local descriptions={
   center="Factory overview", diagnostics="Peripheral tools", energy="Power network",
   powah="Generation telemetry", mekanism="Machine telemetry", storage="Resource browser",
   ae2="Network dashboard", stockpile="Target levels", colony="Requests and deliveries",
-  reactor="Reactor and turbine", draconic="Reactor telemetry", orb="Exposed inventory",
+  scada="Facility alarm signals", reactor="Reactor and turbine", draconic="Reactor telemetry", orb="Exposed inventory",
   apiary="Production inventory", inventory="Stock and changes",
 }
 local function layout()

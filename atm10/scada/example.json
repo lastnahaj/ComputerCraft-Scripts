@@ -1,0 +1,5 @@
+{
+  "F_ALARM": {"relay": "redstone_relay_0", "side": "front"},
+  "F_MATRIX_CHG": {"relay": "redstone_relay_0", "side": "left"},
+  "U_ALARM": {"relay": "redstone_relay_0", "side": "right"}
+}
