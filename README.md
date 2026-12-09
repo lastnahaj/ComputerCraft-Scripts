@@ -1,49 +1,39 @@
-# IGS ComputerCraft Scripts
+# IGS Control Suite
 
-A collection of Lua utilities, dashboards and automation tools maintained by Infinite Gaming Servers for ComputerCraft and CC: Tweaked.
-
-**Version:** 0.1.0 | **Status:** initial development release
+A community-source-based ComputerCraft and CC: Tweaked suite maintained by Infinite Gaming Servers. ATM10 is the first target. This is a development edition; the exact installed mod versions and in-game runtime behavior have not yet been verified.
 
 ## Install in Minecraft
 
-On a CC: Tweaked computer with HTTP enabled, run:
+On a CC: Tweaked computer with HTTP enabled:
 
 ```sh
-wget https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/main/installer.lua igs-install.lua
+wget https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/main/install.lua igs-install.lua
 igs-install.lua
-igs-scripts/launcher.lua
+igs-control/launcher.lua
 ```
 
-The installer stages and syntax-checks the downloads, then replaces the installation. Existing installations are retained in `igs-scripts.backup`. Move or remove the backup after checking the update before running the installer again. The installer does not touch startup files.
+The installer uses a pinned source revision, stages and syntax-checks Lua files, then moves the staged directory to /igs-control. An existing /igs-control is moved to /igs-control.backup; if a backup already exists, the installer refuses to replace it. It does not touch startup files or execute any downloaded application. Use dedicated computers for long-running monitors.
 
-## Script library
+## Programs
 
-| Program | Purpose |
-| --- | --- |
-| `energy/powah.lua` | Generic FE/Powah energy monitoring with stored energy, capacity, and net change per second |
-| `storage/inventory.lua` | Counts items across attached inventories |
-| `utilities/peripherals.lua` | Lists attached peripherals and methods |
-| `monitors/clock.lua` | Minecraft world time and day |
-| `networking/modems.lua` | Wired/wireless modem diagnostics |
-| `turtles/status.lua` | Turtle fuel and inventory status |
-| `automation/redstone-status.lua` | Reads local redstone input and output levels |
+| IGS application | Source | Status |
+| --- | --- | --- |
+| Control Center | [control-center.lua](atm10/control-center.lua) | Generic power, storage, Mekanism fission telemetry and peripheral inspection |
+| AE2 Resource Monitor | [monitor.lua](atm10/ae2-monitor/monitor.lua) | Adapted upstream dashboard; large network performance needs testing |
+| Colony Export Preview | [exporter.lua](atm10/colony-exporter/exporter.lua) | Upstream adaptation, dry-run default; no live deployment |
+| Extreme Reactors Monitor | [monitor.lua](atm10/extreme-reactors/monitor.lua) | Read-only ER2 telemetry; not controller |
+| Draconic Reactor Monitor | [monitor.lua](atm10/draconic-monitor/monitor.lua) | Local wired telemetry; not reactor controller |
+| ME Stockpile Preview | [preview.lua](atm10/stockpile/preview.lua) | Registry-ID stock targets; crafting disabled |
+| Inventory Monitor | [inventory-monitor.lua](atm10/inventory-monitor.lua) | Original generic inventory telemetry for Powah/farm output; no dedicated automation |
 
-All starter programs are read-only with respect to machines, inventories, and redstone outputs. Energy monitoring is not reactor control. Energy delta measures net change, not separate input and output rates.
+The launcher asks for relevant peripheral names. Run Control Center > Devices to identify attached names and methods. Use wired modems and expose devices. Some upstream programs assume an advanced monitor; see the audit before deploying.
 
-## Hardware
+Stockpile example: copy `/igs-control/stockpile/targets.example.json` to a separate persistent file and edit registry IDs and quantities. The preview aggregates by registry ID, not component variant; no items are crafted.
 
-Connect machines directly or through wired modems. Right-click wired modems to expose attached peripherals. Advanced monitors support paging by touch; the computer keyboard also supports left/right arrows and Q to exit dashboards. Ctrl+T terminates programs.
+## Upstream integration and licensing
 
-For an explicit monitor, run `igs-scripts/energy/powah.lua monitor_0` (replace the name with your actual monitor name). Run `igs-scripts/utilities/peripherals.lua` to discover names, then pass one name to inspect methods.
+[Audit of all nine selected projects](atm10/UPSTREAM-AUDIT.md). Each derivative retains its original license and attribution. Zonk's automation architecture informed the modular design, but its runtime and Powah automation dependency graph have not yet been imported. Mekanism SCADA stays separate pending full review. No Productive Bees source is redistributed because its license was not verified.
 
-## Compatibility
-
-Designed for modern CC: Tweaked, including 1.21.1-era modpacks. Generic energy storage requires `getEnergy` and `getEnergyCapacity` (or compatible `getMaxEnergy`). Powah integration depends on the installed mod and exposed peripheral methods. Large energy values may be limited by the underlying peripheral implementation. Inventory results can double-count logical inventories exposed under multiple peripheral names. In-game testing is still required for each modpack.
-
-References: [CC: Tweaked API](https://tweaked.cc/), [energy storage](https://tweaked.cc/generic_peripheral/energy_storage.html), [inventory](https://tweaked.cc/generic_peripheral/inventory.html), [Advanced Peripherals Powah energy cell](https://docs.advanced-peripherals.de/0.8/integrations/powah/energy_cell/).
-
-## Contributing
-
-Use pull requests for additions and bug fixes. Include Minecraft/mod versions, peripheral method lists, setup steps, and expected behavior. Keep new scripts independent of server-specific credentials. See [CONTRIBUTING.md](CONTRIBUTING.md).
+This is not an operational reactor safety system. Keep independent safety interlocks. No compatibility guarantee or live server testing is implied.
 
 [Infinite Gaming Servers](https://infinitegamingservers.com/)
