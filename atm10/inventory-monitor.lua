@@ -32,4 +32,4 @@ local function collect()
   prev,prevTime=totals,now
   return rows
 end
-P.loop("IGS | Inventory Monitor",args[2],collect,10)
+P.loop("Inventory Monitor",args[2]~="" and args[2] or nil,collect,10)

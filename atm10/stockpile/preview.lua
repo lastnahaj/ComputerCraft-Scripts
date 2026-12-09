@@ -5,7 +5,7 @@
 local args={...}
 local bridge=assert(args[1],"Usage: preview <bridge name> <targets file> [monitor]")
 local targetsPath=assert(args[2],"Provide a target file")
-local monitor=args[3]
+local monitor=args[3]; if monitor=="" then monitor=nil end
 local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local P=dofile(fs.combine(root,"lib/panel.lua"))
 local f=assert(fs.open(targetsPath,"r"),"Cannot open target file")
@@ -21,7 +21,8 @@ end
 table.sort(keysList)
 local function collect()
   local rows={{"PREVIEW | crafting disabled",colors.orange}}
-  local items=P.call(bridge,"getItems") or P.call(bridge,"listItems")
+  if P.call(bridge,"isOnline")==false or P.call(bridge,"isConnected")==false then return {{"Storage network offline",colors.red}} end
+  local items=P.first(bridge,{"getItems","listItems"})
   if type(items)~="table" then return {{"Bridge item query failed",colors.red}} end
   local counts={}
   for _,it in pairs(items) do

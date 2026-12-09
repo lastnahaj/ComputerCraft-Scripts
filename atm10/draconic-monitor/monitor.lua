@@ -3,7 +3,7 @@
 -- Upstream inside/startup.lua blob f3e7e07253cd107dcf84a9329f49c8437182e84d;
 -- outside/monitor.lua blob 910abff6f1f40e9315d474576b739ed8e243d70d; MIT.
 -- Local wired telemetry only; no unauthenticated packets, recommendations, or command computer broadcasts.
-local monitor=(...)
+local monitor=(...); if monitor=="" then monitor=nil end
 local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local P=dofile(fs.combine(root,"lib/panel.lua"))
 local function collect()
@@ -30,4 +30,4 @@ local function collect()
   end
   return rows
 end
-P.loop("IGS | Draconic",monitor,collect,3)
+P.loop("Draconic",monitor,collect,3)

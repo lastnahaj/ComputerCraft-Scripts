@@ -2,7 +2,7 @@
 -- Derived from the telemetry design/API reads in snehpatel937-lab/atm10-extreme-reactors-controller
 -- Upstream erc.lua blob 5303f632ada657f0c2f17b1976e698b2e2d8d6c0; MIT; see LICENSE.
 -- This adaptation deliberately excludes all upstream automation and shutdown writes.
-local monitor=(...)
+local monitor=(...); if monitor=="" then monitor=nil end
 local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local P=dofile(fs.combine(root,"lib/panel.lua"))
 local function first(n,ms,...)
@@ -37,4 +37,4 @@ local function collect()
   table.insert(rows,1,{"READ ONLY | N/A = unavailable",colors.orange})
   return rows
 end
-P.loop("IGS | Extreme Reactors",monitor,collect,5)
+P.loop("Extreme Reactors",monitor,collect,5)
