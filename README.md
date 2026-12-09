@@ -4,7 +4,7 @@
 
 Watch power, storage, machines, and colony requests from an in-game ComputerCraft terminal or monitor. The suite targets All the Mods 10. Peripheral support depends on the installed mod builds, and live ATM10 validation is pending.
 
-[Install](#install) · [Screen previews](docs/screens.md) · [Launcher controls](#launcher-controls) · [Modules](#modules) · [Changelog](atm10/CHANGELOG.md)
+[Install](#install) · [Screen previews](docs/screens.md) · [Launcher controls](#launcher-controls) · [Modules](#modules) · [Validation](docs/validation.md) · [Changelog](atm10/CHANGELOG.md)
 
 ## Install
 
@@ -60,7 +60,7 @@ Favorites are stored per computer. A minus sign before a module name means a fil
 | Inventory, Orb Inventory, Apiary / Output | Contents and changes between scans | Exposed inventory with `list` |
 | Diagnostics | Peripheral names, types, and callable methods | CC: Tweaked computer |
 
-See [factory setup](docs/factory.md) for module configuration and how to enable transfers.
+Run `igs-control/setup.lua` to list available configuration templates. For example, `igs-control/setup.lua restock` creates the preview configuration in `/igs-control-data`. See the [factory setup guide](docs/factory.md) before enabling transfers.
 
 For Stockpile, copy [the example targets](atm10/stockpile/targets.example.json) outside `/igs-control` and edit the item IDs and amounts. Inventory presets work with exposed output inventories. Snapshot changes measure net stock movement between scans.
 

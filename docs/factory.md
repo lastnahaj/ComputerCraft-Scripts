@@ -1,6 +1,6 @@
 # Factory monitoring and automation
 
-Create `/igs-control-data` on the CC: Tweaked computer if it does not exist. The example JSON files below are installed under `/igs-control`. Copy them into the data directory before editing so suite updates preserve your settings.
+Create `/igs-control-data` on the CC: Tweaked computer if it does not exist. Use `igs-control/setup.lua <module>` to copy a template into the data directory, or copy the installed examples manually using the paths below. Setup preserves existing files. Edit the copies in the data directory so suite updates preserve your settings.
 
 ## Stockpile Restock
 
@@ -10,7 +10,7 @@ The example starts in preview. Compare the observed stock to the network before 
 
 - `targets` maps item IDs to the desired stored quantity.
 - `batch` caps an individual request. It defaults to 64 and accepts whole numbers from 1 to 1,024.
-- Restocking checks the bridge's pattern and active craft status before requesting an item. It submits at most one batch per minute while running. Bridges exposing a task list pause requests while that list reports active jobs.
+- Restocking checks the bridge's pattern and active craft status before requesting an item. It submits at most one batch per minute while running. Bridges exposing a task list pause requests while it reports active jobs. On modern bridges the app also tracks a job it submitted while the bridge is still calculating.
 - The older **Stockpile** entry still previews the original flat target file.
 
 See the [ME/RS Bridge crafting API](https://docs.advanced-peripherals.de/0.8/peripherals/base_storage_bridge/#crafting) for supported hardware.
