@@ -11,7 +11,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y lua5.2
       - name: Check syntax
         run: git ls-files -z '*.lua' | xargs -0 -n 1 luac5.2 -p
-      - name: Run mocked registry checks
+      - name: Run mocked ComputerCraft checks
         run: |
           lua5.2 tests/registry.lua
           lua5.2 tests/launcher.lua
+          lua5.2 tests/installer.lua
