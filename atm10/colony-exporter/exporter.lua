@@ -126,6 +126,8 @@ local CONFIG = {
 local selectedMonitor=(...)
 local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local UI=dofile(fs.combine(root,"lib/panel.lua"))
+local settings=dofile(fs.combine(root,"lib/config.lua"))
+local store=dofile(fs.combine(root,"lib/state.lua"))
 local monitor
 if selectedMonitor and selectedMonitor~="" then
     assert(peripheral.hasType(selectedMonitor,"monitor"),"Not a monitor: "..selectedMonitor)
@@ -136,7 +138,33 @@ fs.makeDir(dataDir)
 for _,k in ipairs({"stateFile","logFile","missingFile","snapshotFile"}) do
     CONFIG[k]=fs.combine(dataDir,CONFIG[k])
 end
-CONFIG.dryRun=true -- preview build; no machine writes regardless of display interactions
+local livePath="/igs-control-data/colony.json"
+local delivery
+if fs.exists(livePath) then
+    local config,err=settings.read(livePath)
+    assert(config,err)
+    if config.enabled==true then
+        for _,key in ipairs({"bridge","colony","output"}) do
+            assert(type(config[key])=="string" and config[key]~="","Set Colony "..key)
+        end
+        assert(config.api=="legacy" or config.api=="target-first","Set Colony api to legacy or target-first")
+        assert(config.bridge~=config.output and config.colony~=config.output,"Use a separate delivery inventory")
+        assert(settings.amount(config.limit) and config.limit>=1 and config.limit<=64,"Set delivery limit from 1 to 64")
+        assert(type(config.allowed)=="table" and next(config.allowed),"Configure allowed item IDs")
+        for name,value in pairs(config.allowed) do
+            assert(settings.item(name) and value==true,"Invalid allowed item in Colony settings")
+        end
+        delivery=config
+        CONFIG.dryRun=false
+        CONFIG.maxPerCycle=config.limit
+        CONFIG.maxPerExport=config.limit
+        CONFIG.outputInventoryName=config.output
+        CONFIG.enableCrafting=false
+        CONFIG.preferHighestAllowedGear=false
+        CONFIG.preferPaxelsForRelevantJobs=false
+        CONFIG.stateFile=fs.combine(dataDir,"deliveries.json")
+    end
+end
 local dashboard = {
     status = "STARTING",
     message = "Waiting for first scan",
@@ -322,32 +350,20 @@ local function writeSnapshot(requests, items)
 end
 
 local function loadState()
-    if not fs.exists(CONFIG.stateFile) then return { requests = {} } end
-
-    local file = fs.open(CONFIG.stateFile, "r")
-    if not file then return { requests = {} } end
-    local raw = file.readAll()
-    file.close()
-
-    local state = textutils.unserialize(raw)
-    if type(state) ~= "table" then state = {} end
-    if type(state.requests) ~= "table" then state.requests = {} end
-    return state
+    if not delivery then return { requests = {} } end
+    local data,err=store.read(CONFIG.stateFile)
+    assert(data,err)
+    local binding=table.concat({delivery.bridge,delivery.colony,delivery.output,delivery.api},"|")
+    assert(not data.binding or data.binding==binding,"Delivery ledger is for a different endpoint")
+    assert(data.requests==nil or type(data.requests)=="table","Invalid delivery ledger")
+    data.requests=data.requests or {}
+    data.binding=binding
+    return data
 end
 
 local function saveState(state)
-    if CONFIG.dryRun then return end
-
-    local file = fs.open(CONFIG.stateFile, "w")
-    if not file then
-        log("WARNING: could not write state file")
-        return
-    end
-
-    file.write(textutils.serialize(state))
-    file.close()
+    if delivery then store.write(CONFIG.stateFile,state) end
 end
-
 local function requestAmount(request)
     local amount = normalizeCount(request.count)
     if amount > 0 then return amount end
@@ -373,23 +389,24 @@ end
 
 --============================== peripheral setup =============================
 
-local bridge, bridgeType = findPeripheral({ "me_bridge", "meBridge" })
-if not bridge then
-    error("No ME Bridge found on the wired peripheral network.", 0)
+local bridge, bridgeType
+local colony, colonyType
+if delivery then
+    bridge,bridgeType=peripheral.wrap(delivery.bridge),peripheral.getType(delivery.bridge)
+    colony,colonyType=peripheral.wrap(delivery.colony),peripheral.getType(delivery.colony)
+    assert(peripheral.hasType(delivery.bridge,"me_bridge") or peripheral.hasType(delivery.bridge,"meBridge"),
+        "Configured delivery bridge must be an ME Bridge")
+    assert(peripheral.hasType(delivery.colony,"colony_integrator") or peripheral.hasType(delivery.colony,"colonyIntegrator"),
+        "Configured colony peripheral must be a Colony Integrator")
+    assert(bridge and colony,"Configured delivery peripherals unavailable")
+    local exportMethod=delivery.api=="legacy" and "exportItemToPeripheral" or "exportItem"
+    assert(hasMethod(bridge,exportMethod),"ME Bridge does not support selected export API")
+else
+    bridge,bridgeType=findPeripheral({"me_bridge","meBridge"})
+    colony,colonyType=findPeripheral({"colony_integrator","colonyIntegrator"})
 end
-
-local colony, colonyType = findPeripheral({ "colony_integrator", "colonyIntegrator" })
-if not colony then
-    error("No Colony Integrator found on the wired peripheral network.", 0)
-end
-
-for _, required in ipairs({ "getItems", "exportItem" }) do
-    if not hasMethod(bridge, required) then
-        error("ME Bridge missing required method: " .. required, 0)
-    end
-end
-
-if not hasMethod(colony, "getRequests") then
+assert(bridge and (hasMethod(bridge,"getItems") or hasMethod(bridge,"listItems")),"Readable ME Bridge unavailable")
+assert(colony,"No Colony Integrator found on the wired peripheral network.")if not hasMethod(colony, "getRequests") then
     error("Colony Integrator missing required method: getRequests", 0)
 end
 
@@ -401,7 +418,7 @@ end
 
 log(("Found %s and %s"):format(bridgeType, colonyType))
 log(("Mode: %s | export side: %s")
-    :format(CONFIG.dryRun and "DRY RUN" or "LIVE", CONFIG.exportDirection))
+    :format(CONFIG.dryRun and "DRY RUN" or "LIVE", delivery and delivery.output or CONFIG.exportDirection))
 
 if monitor then
     monitor.setTextScale(CONFIG.monitorTextScale)
@@ -718,7 +735,12 @@ local function getAllItems()
     items, firstErr = safeCall("getItems()", bridge.getItems)
     if type(items) == "table" then return items end
 
-    return nil, firstErr or "getItems returned no table"
+    if hasMethod(bridge,"listItems") then
+        local legacy,err=safeCall("listItems()",bridge.listItems)
+        if type(legacy)=="table" then return legacy end
+        firstErr=err
+    end
+    return nil, firstErr or "Item scan unavailable"
 end
 
 local function buildItemIndexes(items)
@@ -818,49 +840,22 @@ end
 
 --============================== export =======================================
 
-local function makeExportFilter(stored, candidate, amount, matchType)
-    if matchType == "fingerprint" and stored.fingerprint then
-        return {
-            fingerprint = stored.fingerprint,
-            count = amount,
-            -- Components are explicitly included for compatibility with the
-            -- older implementation and current AP item objects.
-            components = stored.components or candidate.components or {},
-        }
-    end
+local function exportStoredItem(stored, amount, matchType)
+    if not delivery then return amount,"dry-run" end
+    local filter={count=amount}
+    if matchType=="fingerprint" and stored.fingerprint then filter.fingerprint=stored.fingerprint
+    else filter.name=stored.name end
 
-    return {
-        name = stored.name or candidate.name,
-        count = amount,
-        components = stored.components or candidate.components or {},
-    }
+    local result,err
+    if delivery.api=="legacy" then
+        result,err=safeCall("exportItemToPeripheral",bridge.exportItemToPeripheral,filter,delivery.output)
+    else
+        result,err=safeCall("exportItem",bridge.exportItem,delivery.output,filter)
+    end
+    local moved=type(result)=="table" and (result.count or result.amount) or result
+    if settings.amount(moved) and moved<=amount then return moved,err end
+    return nil,err or "Unverified export result"
 end
-
-local function exportStoredItem(stored, candidate, amount, matchType)
-    local filter = makeExportFilter(stored, candidate, amount, matchType)
-
-    if CONFIG.dryRun then
-        return amount, "dry-run"
-    end
-
-    local moved, err = safeCall(
-        "exportItem",
-        bridge.exportItem,
-        filter,
-        CONFIG.exportDirection
-    )
-
-    -- AP builds may return a number, boolean, or nil. A numeric return is best.
-    if type(moved) == "number" then
-        return normalizeCount(moved), err
-    end
-    if moved == true then
-        -- We cannot prove the actual count on boolean-only builds.
-        return 0, "unverified boolean export result"
-    end
-    return 0, err or "export returned false/nil"
-end
-
 --============================== status files / output =========================
 
 local function writeMissingFile(records)
@@ -892,6 +887,7 @@ local function writeMissingFile(records)
 end
 
 local function outputInventoryFull()
+    if delivery then outputInventory=peripheral.wrap(delivery.output) end
     if not outputInventory
        or not hasMethod(outputInventory, "size")
        or not hasMethod(outputInventory, "list") then
@@ -900,7 +896,7 @@ local function outputInventoryFull()
 
     local size, sizeErr = safeCall("output.size", outputInventory.size)
     local contents, listErr = safeCall("output.list", outputInventory.list)
-    if type(size) ~= "number" or type(contents) ~= "table" then
+    if not settings.amount(size) or size<1 or type(contents) ~= "table" then
         log("WARNING: output inventory check failed: " .. tostring(sizeErr or listErr))
         return nil
     end
@@ -1125,11 +1121,12 @@ local function ledgerFor(requestId, observedCount)
         state.requests[requestId] = entry
     end
 
-    -- MineColonies normally exposes an outstanding count. When that count
-    -- changes, treat it as a new request state and reset this scan's sent tally.
+    -- A smaller outstanding count acknowledges supplies already delivered.
+    -- Keep unacknowledged deliveries reserved across partial updates.
     if normalizeCount(entry.observed) ~= observedCount then
+        local acknowledged=math.max(0,normalizeCount(entry.observed)-observedCount)
         entry.observed = observedCount
-        entry.sentAtObservedCount = 0
+        entry.sentAtObservedCount = math.max(0,normalizeCount(entry.sentAtObservedCount)-acknowledged)
         entry.craftRequestedAt = 0
         entry.craftRequestedCount = 0
     end
@@ -1171,7 +1168,7 @@ local function monitorLoop()
             UI.heading("Last scan"),
             UI.row("Status",dashboard.status),
             UI.metric("Requests",dashboard.requestCount),
-            UI.metric("Planned deliveries",dashboard.moved),
+            UI.metric(delivery and "Delivered items" or "Planned deliveries",dashboard.moved),
             UI.row("Craft plan",dashboard.crafted),
             UI.metric("Unresolved",#dashboard.unresolved),
         }
@@ -1189,7 +1186,7 @@ local function monitorLoop()
             rows[#rows+1]={"No unresolved requests",colors.lime}
         end
         local buttons={{"<","prev"},{">","next"},{showDetails and "SUMMARY" or "DETAIL","detail"},{"EXIT","exit"}}
-        offset,hits=UI.page(display,"Colony",rows,offset,"Dry run",buttons)
+        offset,hits=UI.page(display,"Colony",rows,offset,delivery and "Live deliveries" or "Dry run",buttons)
     end
     local lastUpdate=dashboard.lastUpdate
     local timer=os.startTimer(1)
@@ -1254,6 +1251,13 @@ local function processCycle()
         return
     end
 
+    if delivery and state.pending then
+        local reason="A delivery needs manual reconciliation"
+        publishDashboard("BLOCKED",reason,{{kind="OUTPUT_BLOCKED",name=reason,count=0}},0,0,0)
+        dashboard.cycleRunning=false
+        return
+    end
+
     if state.outputBlockedUntil and unixNow() < state.outputBlockedUntil then
         local remainingPause = state.outputBlockedUntil - unixNow()
         unresolved[#unresolved + 1] = {
@@ -1269,6 +1273,12 @@ local function processCycle()
     end
 
     local knownFull, occupied, slots = outputInventoryFull()
+    if delivery and knownFull==nil then
+        local reason="Delivery inventory unavailable"
+        publishDashboard("BLOCKED",reason,{{kind="OUTPUT_BLOCKED",name=reason,count=0}},0,0,0)
+        dashboard.cycleRunning=false
+        return
+    end
     if knownFull == true then
         state.outputBlockedUntil = unixNow() + CONFIG.outputPauseSeconds
         unresolved[#unresolved + 1] = {
@@ -1364,6 +1374,10 @@ local function processCycle()
                             selectStoredItem(request, byFingerprint, byName)
                     end
 
+                    if delivery and stored and (not delivery.allowed[stored.name]
+                            or request.id==nil or (hasComponents(stored) and matchOrReason~="fingerprint")) then
+                        stored,matchOrReason=nil,"Requires an allowed item and stable request ID"
+                    end
                     local exported = 0
                     if stored and movedThisCycle < CONFIG.maxPerCycle then
                         local batch = math.min(
@@ -1374,15 +1388,20 @@ local function processCycle()
                         )
 
                         if batch > 0 then
-                            local moved, exportNote =
-                                exportStoredItem(stored, candidate, batch, matchOrReason)
+                            if delivery then
+                                state.pending={request=id,item=stored.name,count=batch}
+                                saveState(state)
+                            end
+                            local moved,exportNote=exportStoredItem(stored,batch,matchOrReason)
+                            if delivery and moved~=nil then
+                                state.pending=nil
+                                ledger.sentAtObservedCount=alreadySent+moved
+                                if moved>0 then ledger.lastExport=unixNow() end
+                                saveState(state)
+                            end
 
-                            if moved > 0 then
-                                exported = moved
-                                if not CONFIG.dryRun then
-                                    ledger.sentAtObservedCount = alreadySent + moved
-                                    ledger.lastExport = unixNow()
-                                end
+                            if moved and moved>0 then
+                                exported=moved
                                 movedThisCycle = movedThisCycle + moved
 
                                 log(("[%s] %s x%d %s -> %s (%s match)")
@@ -1391,7 +1410,7 @@ local function processCycle()
                                         label,
                                         moved,
                                         stored.displayName or stored.name or "?",
-                                        CONFIG.exportDirection,
+                                        delivery and delivery.output or CONFIG.exportDirection,
                                         matchOrReason
                                     ))
                             else
@@ -1540,7 +1559,7 @@ log("AE2 Colony exporter started")
 if CONFIG.dryRun then
     log("DRY RUN ENABLED: no items will move. Review colony_export_snapshot.txt.")
 else
-    log("LIVE MODE ENABLED: exports and AE2 crafting requests are active.")
+    log("LIVE MODE ENABLED: exports to the configured delivery inventory are active.")
 end
 
 local function cycleLoop()

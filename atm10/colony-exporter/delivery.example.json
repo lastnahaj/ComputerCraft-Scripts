@@ -1,0 +1,9 @@
+{
+  "enabled": false,
+  "bridge": "me_bridge_0",
+  "colony": "colony_integrator_0",
+  "output": "delivery_barrel_0",
+  "api": "target-first",
+  "limit": 32,
+  "allowed": {"minecraft:oak_planks": true, "minecraft:glass": true}
+}

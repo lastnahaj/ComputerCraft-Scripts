@@ -2,4 +2,4 @@
 
 See the [suite README](../README.md) for installation, [upstream audit](UPSTREAM-AUDIT.md) for source attribution and compatibility limits, and [launcher](launcher.lua) for supported applications.
 
-All new monitor modules are read-only. The existing colony integration remains an experimental dry-run adaptation. Do not enable live automation until tested in a disposable world. Exact installed mod versions are not known.
+The [factory setup guide](../docs/factory.md) explains how to configure optional automation. Orb automation, restocking, and Colony deliveries start in preview. Validate live transfers in a test world before using them on a server.

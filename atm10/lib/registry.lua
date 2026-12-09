@@ -63,8 +63,8 @@ R.apps = {
   {id="stockpile", name="IGS Stockpile", category="Automation", path="stockpile/preview.lua", mode="stock", requirements={bridge}},
   {id="colony", name="IGS Colony", category="Automation", path="colony-exporter/exporter.lua", mode="colony",
     requirements={
-      requirement("ME Bridge needs getItems and exportItem", function(d)
-        return meBridge(d) and d.methods.getItems and d.methods.exportItem
+      requirement("Connect a readable ME Bridge", function(d)
+        return meBridge(d) and (d.methods.getItems or d.methods.listItems)
       end),
       requirement("Connect a Colony Integrator with getRequests", function(d)
         return hasType(d, "colony_integrator", "colonyIntegrator") and d.methods.getRequests
@@ -87,6 +87,9 @@ R.apps = {
   {id="alerts", name="IGS Factory Alerts", category="System Tools", path="alerts.lua"},
   {id="create", name="IGS Create", category="Resource Production", path="create-monitor.lua",
     requirements={requirement("Connect a Create station or gauge", R.createDevice)}},
+  {id="orbAutomation", name="IGS Powah Orb Automation", category="Automation", path="orb-automation.lua"},
+  {id="history", name="IGS Factory History", category="Energy", path="history.lua"},
+  {id="fleet", name="IGS Turtle Fleet", category="System Tools", path="fleet/monitor.lua"},
 }
 
 function R.scan()

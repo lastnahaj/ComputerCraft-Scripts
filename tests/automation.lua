@@ -138,4 +138,132 @@ settings.chat.api="options"
 now=now+30000;collect()
 assert(messages==3,"Expected targeted modern chat notification")
 
-print("Restocking safeguards and targeted alert transitions passed")
+local loadWithConfig=dofile
+local saved={}
+local function clone(value)
+  if type(value)~="table" then return value end
+  local copy={}
+  for key,entry in pairs(value) do copy[key]=clone(entry) end
+  return copy
+end
+dofile=function(path)
+  if path=="atm10/lib/state.lua" then
+    return {read=function(file) return clone(saved[file] or {}) end,
+      write=function(file,data) saved[file]=clone(data) end}
+  end
+  return loadWithConfig(path)
+end
+
+local input={
+  [1]={name="minecraft:iron_ingot",count=2},
+  [2]={name="minecraft:gold_ingot",count=2},
+}
+local orb={}
+local transfers=0
+local full=false
+present={input=true,orb=true,output=true}
+types={}
+devices={
+  input={list=function() return input end,pushItems=function(target,slot,count)
+    assert(target=="orb" and count==1)
+    transfers=transfers+1
+    orb[slot]={name=input[slot].name,count=count}
+    input[slot].count=input[slot].count-count
+    if input[slot].count==0 then input[slot]=nil end
+    return count
+  end},
+  orb={list=function() return orb end,pushItems=function(target,slot,count)
+    assert(target=="output" and count==2)
+    if full then return 0 end
+    transfers=transfers+1
+    orb[slot]=nil
+    return count
+  end},
+  output={list=function() return {} end},
+}
+settings={source="input",orb="orb",output="output",enabled=false,jobs={{
+  id="steel",ingredients={["minecraft:iron_ingot"]=1,["minecraft:gold_ingot"]=1},
+  result="powah:steel_energized",resultCount=2,batches=1,
+}}}
+loadApp("atm10/orb-automation.lua")
+collect()
+assert(transfers==0,"Preview moved items")
+settings.enabled=true
+now=now+5000;collect()
+assert(transfers==2,"Expected one recipe of ingredients")
+orb={}
+now=now+5000;collect()
+assert(transfers==2,"Waiting for a result must not reload ingredients")
+orb={{name="powah:steel_energized",count=2}}
+full=true
+now=now+5000;collect()
+assert(transfers==2,"Full output must not complete recipe")
+assert(saved["/igs-control-data/orb-state.json"].active.draining)
+full=false
+loadApp("atm10/orb-automation.lua")
+now=now+5000;collect()
+assert(transfers==3,"Expected result transfer after restart")
+now=now+5000;collect()
+assert(transfers==3 and saved["/igs-control-data/orb-state.json"].completed.steel==1)
+
+settings={channels={{id="feed",kind="transfer",peripheral="meter"}}}
+local rate=800
+present={meter=true}
+types={meter="energy_detector"}
+devices={meter={getTransferRate=function() return rate end}}
+loadApp("atm10/history.lua")
+collect()
+rate=1200
+now=now+30000;collect()
+local path="/igs-control-data/history-state.json"
+assert(#saved[path].feed.samples==2)
+loadApp("atm10/history.lua")
+now=now+30000;collect()
+assert(#saved[path].feed.samples==3 and saved[path].feed.samples[1].value==800)
+for _=1,122 do now=now+30000;collect() end
+assert(#saved[path].feed.samples==120 and saved[path].feed.samples[1].value==1200)
+
+local fleet=realDofile("atm10/fleet/protocol.lua")
+assert(not fleet.decode({version=3,slots=4,fuel=10}))
+assert(not fleet.decode({version=1,slots=17,fuel="unlimited"}))
+local accepted=fleet.decode({version=1,slots=4,fuel="unlimited",job="Dig\nEast",progress=35})
+assert(accepted.job=="DigEast" and accepted.progress==35 and accepted.fuel=="unlimited")
+assert(fleet.decode({version=1,slots=4,fuel=10,progress=110}).progress==nil)
+
+local function hasRow(rows,label,status)
+  for _,row in ipairs(rows) do
+    if row[1]==label and row[2]==status then return true end
+  end
+  return false
+end
+present={modem=true}
+types={modem="modem"}
+local isOpen,received=false,0
+rednet={
+  open=function() isOpen=true end,
+  isOpen=function() return isOpen end,
+  close=function() isOpen=false end,
+  receive=function(protocol)
+    assert(protocol==fleet.protocol)
+    received=received+1
+    if received<=2 then
+      return received==1 and 99 or 12,{version=1,slots=5,fuel=300,job="Mining",progress=40}
+    end
+    coroutine.yield()
+  end,
+}
+UI.gauge=UI.row
+parallel={waitForAny=function(listen,display)
+  assert(coroutine.resume(coroutine.create(listen)))
+  display()
+  local rows=collect()
+  assert(hasRow(rows,"Link","Online") and hasRow(rows,"Job","Mining"))
+  assert(#rows==6,"Reports from unlisted turtles must be ignored")
+  now=now+36000
+  assert(hasRow(collect(),"Link","Offline"))
+end}
+settings={modem="modem",turtles={["12"]="Quarry"}}
+loadApp("atm10/fleet/monitor.lua")
+assert(not isOpen,"Monitor did not close its modem")
+
+print("Restocking, alerts, Orb recovery, retained history, and fleet checks passed")

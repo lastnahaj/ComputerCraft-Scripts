@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add Powah Orb recipe queues, opt-in Colony deliveries, retained factory history, and Turtle Fleet telemetry.
+
 - Add AE2 and RS restocking, fluid inventory, factory alerts, and Create monitoring.
 
 - Add a Mekanism SCADA annunciator viewer and Energy Detector FE/t readings.

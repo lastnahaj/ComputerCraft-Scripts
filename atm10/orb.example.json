@@ -1,0 +1,15 @@
+{
+  "enabled": false,
+  "source": "ingredient_chest_0",
+  "orb": "energizing_orb_0",
+  "output": "product_chest_0",
+  "jobs": [
+    {
+      "id": "steel-first-run",
+      "ingredients": {"minecraft:iron_ingot": 1, "minecraft:gold_ingot": 1},
+      "result": "powah:steel_energized",
+      "resultCount": 2,
+      "batches": 4
+    }
+  ]
+}

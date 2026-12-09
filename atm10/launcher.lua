@@ -56,6 +56,7 @@ local descriptions={
   apiary="Production inventory", inventory="Stock and changes",
   restock="Craft to stock targets", fluids="Tanks and coolant",
   alerts="Factory conditions", create="Trains and kinetics",
+  orbAutomation="Recipe queue", history="Saved power and output", fleet="Turtle job status",
 }
 local function layout()
   local w,h=screen.getSize()

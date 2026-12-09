@@ -1,0 +1,7 @@
+{
+  "channels": [
+    {"id": "factory-feed", "kind": "transfer", "peripheral": "energy_detector_0"},
+    {"id": "main-buffer", "kind": "energy", "peripheral": "battery_0"},
+    {"id": "iron-output", "kind": "item", "peripheral": "output_chest_0", "item": "minecraft:iron_ingot"}
+  ]
+}

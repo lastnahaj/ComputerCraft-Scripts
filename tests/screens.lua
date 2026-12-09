@@ -171,11 +171,14 @@ local cases={
   {"fluids","fluids.lua",{"fluid_tank_0"},{"monitor_0","atm10/fluids.example.json"},"LOW"},
   {"alerts","alerts.lua",{"me_bridge_0","redstone_relay_0"},{"monitor_0","atm10/alerts.example.json"},"SCADA facility alarm"},
   {"create","create-monitor.lua",{"create_station_0","speedometer_0","stressometer_0"},{"monitor_0"},"Foundry Express"},
+  {"orb-queue","orb-automation.lua",{},{"monitor_0"},"Orb setup"},
+  {"history","history.lua",{},{"monitor_0"},"History setup"},
+  {"fleet","fleet/monitor.lua",{},{"monitor_0"},"Fleet setup"},
   {"diagnostics","diagnostics.lua",{"me_bridge_0","battery_0","factory_chest_0"},{"monitor_0"},"Connected devices"},
 }
 local originalPrint=print
 local function run(case,geometry,actions)
-  local id,script,selection,args,expected=table.unpack(case)
+  local id,script,selection,args,expected,delivery=table.unpack(case)
   local screen=monitor(geometry[1],geometry[2])
   local computer=monitor(51,19)
   local path="atm10/"..script
@@ -189,7 +192,27 @@ local function run(case,geometry,actions)
   local errors,files,events={}, {}, 0
   local timer=0
   local renderThread
-  local touched={}
+  local sent=0
+  local saved={}
+  if delivery then
+    files["/igs-control-data/colony.json"]="delivery-test"
+    connected.delivery_chest=device("inventory",{size=27,list={}})
+    local function export(target,filter)
+      assert(target=="delivery_chest" and filter.name=="minecraft:oak_planks" and filter.count==16)
+      sent=sent+1
+      if delivery=="uncertain" then error("Transfer outcome unknown") end
+      return delivery=="legacy" and 16 or {amount=16}
+    end
+    connected.me_bridge_0=device("me_bridge",{
+      getItems=items,isOnline=true,isConnected=true,
+      exportItem=delivery~="legacy" and export or writesForbidden,
+      exportItemToPeripheral=function(filter,target) assert(delivery=="legacy");return export(target,filter) end,
+      craftItem=writesForbidden,
+    })
+    connected.colony_integrator_0=device("colony_integrator",{getRequests={
+      {id="delivery-request",name="Oak planks",target="Builder",count=16,items={{name="minecraft:oak_planks"}}},
+    }})
+  end
 
   shell={getRunningProgram=function() return path end}
   term={current=function() return computer end}
@@ -218,11 +241,21 @@ local function run(case,geometry,actions)
         close=function() end}
     end,
     makeDir=function() end,delete=function(file) files[file]=nil end,
+    move=function(from,to) assert(files[from] and not files[to]);files[to],files[from]=files[from],nil end,
     getFreeSpace=function() return 1000000 end,
   }
   textutils={
     formatTime=function() return "12:00" end,serialize=function() return "{}" end,
+    serializeJSON=function(value)
+      saved[#saved+1]=value
+      return tostring(#saved)
+    end,
     unserializeJSON=function(data)
+      if data=="delivery-test" then
+        return {enabled=true,bridge="me_bridge_0",colony="colony_integrator_0",output="delivery_chest",
+          api=delivery=="legacy" and "legacy" or "target-first",limit=16,allowed={["minecraft:oak_planks"]=true}}
+      end
+      if tonumber(data) then return saved[tonumber(data)] end
       if data:find('"targets"',1,true) then
         return {enabled=false,batch=64,targets={["minecraft:glass"]=512,["minecraft:iron_ingot"]=128}}
       end
@@ -305,7 +338,9 @@ local function run(case,geometry,actions)
   end
   sleep=function() coroutine.yield() end
   parallel={waitForAny=function(poll,render,aux,input)
-    assert(coroutine.resume(coroutine.create(poll)))
+    local worker=coroutine.create(poll)
+    assert(coroutine.resume(worker))
+    if delivery then assert(coroutine.resume(worker)) end
     if not input then render();return end
     renderThread=coroutine.create(render)
     assert(coroutine.resume(renderThread))
@@ -319,13 +354,14 @@ local function run(case,geometry,actions)
   print=realPrint
   assert(ok,id..": "..tostring(err))
   assert(#errors==0,id..": "..table.concat(errors,"\n"))
+  if delivery then assert(sent==1,id.." did not submit exactly once") end
 end
 
 for _,case in ipairs(cases) do
   run(case,{72,17,capture=true})
 end
-run(cases[1],{72,17},{{x=26},{expect="9-16 of 19",absent="Control Center",capture="launcher-more",x=26},
-  {expect="17-19 of 19",absent="Colony",capture="launcher-last"}})
+run(cases[1],{72,17},{{x=26},{expect="9-16 of 22",absent="Control Center",capture="launcher-more",x=26},
+  {expect="17-22 of 22",absent="Colony",capture="launcher-last"}})
 run(cases[2],{32,9},{{resize={24,8}},{expect="Control Center"}})
 run(cases[7],{72,17},{{x=47},{expect="A-Z",x=58},{expect='matching "iron"'}})
 run(cases[8],{72,17},{{x=57},{expect="Low stock"}})
@@ -336,6 +372,10 @@ run({"ae2-wide","ae2-monitor/monitor.lua",{"me_bridge_0"},{"monitor_0"},"Network
 run({"meter-only","power-monitor.lua",{"energy_detector_0"},{"monitor_0","all"},"Measured transfer"},{32,10})
 run({"scada-offline","scada/monitor.lua",{},{"monitor_0","atm10/scada/example.json"},"Relay unavailable"},{72,17})
 run({"scada-unconfigured","scada/monitor.lua",{},{"monitor_0"},"Copy scada/example.json"},{72,17})
+for _,mode in ipairs({"legacy","target-first","uncertain"}) do
+  local expected=mode=="uncertain" and "manual reconciliation" or "Live deliveries"
+  run({"colony-"..mode,"colony-exporter/exporter.lua",{},{"monitor_0"},expected,mode},{72,17})
+end
 if output then
   local screen=monitor(72,17)
   local mounted={}
