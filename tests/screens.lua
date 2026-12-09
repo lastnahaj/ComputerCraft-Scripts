@@ -259,7 +259,7 @@ local function run(case,geometry,actions)
       if data:find('"targets"',1,true) then
         return {enabled=false,batch=64,targets={["minecraft:glass"]=512,["minecraft:iron_ingot"]=128}}
       end
-      if data:find('"fluid_tank_0"',1,true) then return {fluid_tank_0={["1"]=4000}} end
+
       if data:find('"rules"',1,true) then
         return {rules={
           {label="Glass stock",kind="stock",peripheral="me_bridge_0",item="minecraft:glass",minimum=128},
@@ -267,6 +267,7 @@ local function run(case,geometry,actions)
           {label="Storage bridge",kind="disconnect",peripheral="offline_bridge"},
         }}
       end
+      if data:find('"fluid_tank_0"',1,true) then return {fluid_tank_0={["1"]=4000}} end
       if data:find('"F_ALARM"',1,true) then
         return {
           F_ALARM={relay="redstone_relay_0",side="front"},

@@ -2,6 +2,7 @@ local realDofile = dofile
 local now = 100000
 os.epoch = function() return now end
 local present, devices, types, settings, collect
+local alertJournal
 local UI = {}
 colors={orange=2,lightGray=256,red=16384,cyan=512}
 
@@ -32,6 +33,12 @@ peripheral = {
 }
 dofile=function(path)
   if path=="atm10/lib/panel.lua" then return UI end
+  if path=="atm10/lib/state.lua" then
+    return {
+      read=function() return alertJournal or {} end,
+      write=function(_,value) alertJournal=value end,
+    }
+  end
   if path=="atm10/lib/config.lua" then
     local config=realDofile(path)
     config.read=function() return settings end
@@ -155,7 +162,24 @@ assert(messages==2,"Unknown chat API must not broadcast")
 settings.chat.api="options"
 now=now+30000;collect()
 assert(messages==3,"Expected targeted modern chat notification")
+assert(alertJournal and #alertJournal.events==5 and alertJournal.states.SCADA==true)
+now=now+30000
+loadApp("atm10/alerts.lua")
+collect()
+assert(messages==3 and #alertJournal.events==5,"Restart duplicated an existing alert")
 
+alertJournal=nil
+local water={}
+present={tank=true}
+types={tank="fluid_storage"}
+devices={tank={tanks=function() return water end}}
+settings={rules={{kind="fluid",label="Coolant",peripheral="tank",slot=2,minimum=4000}}}
+loadApp("atm10/alerts.lua")
+collect()
+assert(alertJournal.states.Coolant==true,"A configured empty tank must trigger")
+water[2]={name="minecraft:water",amount=5000}
+collect()
+assert(alertJournal.states.Coolant==false and #alertJournal.events==2,"A refilled tank must clear")
 local loadWithConfig=dofile
 local saved={}
 local function clone(value)

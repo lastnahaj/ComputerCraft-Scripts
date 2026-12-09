@@ -251,6 +251,11 @@ function M.page(s,title,rows,offset,status,buttons)
 end
 function M.loop(title,monitor,collect,interval,opts)
   opts=opts or {}
+  local service=opts.service and os._igsServices and os._igsServices[opts.service]
+  if service then
+    collect=function() return service.rows or {{service.status,colors.orange}} end
+    opts={status="Background service"}
+  end
   local s=M.open(monitor)
   local restore=M.applyPalette(s)
   local rows,offset,hits={},0,{}

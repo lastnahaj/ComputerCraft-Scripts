@@ -6,7 +6,50 @@ local root=fs.getDir(shell.getRunningProgram())
 local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local config=dofile(fs.combine(root,"lib/config.lua"))
 local storage=dofile(fs.combine(root,"lib/storage.lua"))
-local states={}
+local store=dofile(fs.combine(root,"lib/state.lua"))
+local journalPath=fs.combine(fs.getDir(path),"alert-history.json")
+local service=not IGS_SERVICE and os._igsServices and os._igsServices.alerts
+local journal, journalError
+local states,events={},{}
+local dirty,showHistory=false,false
+local currentRows={}
+local function loadJournal()
+  local data,err=store.read(journalPath)
+  if data and (data.states==nil or type(data.states)=="table") and (data.events==nil or type(data.events)=="table") then
+    return data
+  end
+  return nil,err or "Invalid alert history"
+end
+if not service then
+  journal,journalError=loadJournal()
+  if journal then states,events=journal.states or {},journal.events or {} end
+end
+
+local function record(label,active,now,detail)
+  if states[label]~=active and (active or states[label]==true) then
+    events[#events+1]={label=label,active=active,time=now,detail=detail}
+    if #events>128 then table.remove(events,1) end
+    dirty=true
+  end
+  states[label]=active
+end
+
+local function historyRows()
+  local data,err=loadJournal()
+  if err then return {{err,colors.orange}} end
+  local rows={UI.heading("Recent alert changes (UTC)")}
+  local entries=data.events or {}
+  for i=#entries,1,-1 do
+    local event=entries[i]
+    if type(event)=="table" and type(event.time)=="number" and type(event.label)=="string" then
+      local time=os.date("!%m-%d %H:%M",event.time/1000)
+      rows[#rows+1]=UI.row(time.." "..event.label,event.active and "TRIGGERED" or "CLEARED",
+        event.active and colors.red or colors.lime)
+    end
+  end
+  if #rows==1 then rows[2]={"No alert changes recorded",colors.lightGray} end
+  return rows
+end
 local pending={}
 local nextMessage=0
 
@@ -25,8 +68,17 @@ local function evaluate(rule,cache)
     return nil,"Signal unavailable"
   end
 
-  if rule.kind~="stock" and rule.kind~="power" then return nil,"Unknown rule type" end
+  if rule.kind~="stock" and rule.kind~="power" and rule.kind~="fluid" then return nil,"Unknown rule type" end
   if not config.amount(rule.minimum) or rule.minimum<1 then return nil,"Set a positive minimum" end
+  if rule.kind=="fluid" then
+    if not config.amount(rule.slot) or rule.slot<1 then return nil,"Set a tank slot" end
+    local tanks=UI.call(name,"tanks")
+    if type(tanks)~="table" then return nil,"Tank sample unavailable" end
+    local tank=tanks[rule.slot]
+    local amount=tank==nil and 0 or type(tank)=="table" and tank.amount
+    if not config.amount(amount) then return nil,"Tank sample unavailable" end
+    return amount<rule.minimum,UI.value(amount).." / "..UI.value(rule.minimum).." mB"
+  end
   if rule.kind=="stock" then
     if not config.item(rule.item) then return nil,"Set an item ID" end
     if not cache[name] then cache[name]={storage.snapshot(UI,name)} end
@@ -89,6 +141,7 @@ local function collect()
   end
   local cache,rows,messages={}, {UI.heading("Factory rules")}, {}
   local activeCount=0
+  local now=os.epoch("utc")
   for _,rule in ipairs(settings.rules) do
     local active,detail=evaluate(rule,cache)
     if active==true then
@@ -96,18 +149,32 @@ local function collect()
       if states[rule.label]~=true then pending[rule.label]=true end
       if pending[rule.label] then messages[#messages+1]=rule.label end
     elseif active==false then pending[rule.label]=nil end
-    if active~=nil then states[rule.label]=active end
+    if active~=nil then record(rule.label,active,now,detail) end
     local status=active==nil and "Unknown" or active and "ALERT" or "Clear"
     local color=active==nil and colors.orange or active and colors.red or colors.lightGray
     rows[#rows+1]=UI.row(rule.label,status..(detail and " | "..detail or ""),color)
   end
   for label in pairs(states) do
-    if not labels[label] then states[label],pending[label]=nil,nil end
+    if not labels[label] then states[label],pending[label]=nil,nil;dirty=true end
   end
   if type(settings.chat)~="table" or settings.chat.enabled~=true then pending={} end
-  rows[#rows+1]=UI.row("Notifications",notify(settings.chat,messages,os.epoch("utc")))
+  rows[#rows+1]=UI.row("Notifications",notify(settings.chat,messages,now))
+  if dirty and not journalError then
+    local ok,err=pcall(store.write,journalPath,{states=states,events=events})
+    if ok then dirty=false else rows[#rows+1]={tostring(err),colors.orange} end
+  end
+  if journalError then rows[#rows+1]={journalError,colors.orange} end
   rows[#rows+1]=UI.metric("Active alerts",activeCount,activeCount>0 and colors.red or colors.cyan)
   return rows
 end
 
-UI.loop("Factory Alerts",monitor,collect,15,{status="Alert panel"})
+local function poll()
+  currentRows=service and (service.rows or {{service.status,colors.orange}}) or collect()
+  return currentRows
+end
+UI.loop("Factory Alerts",monitor,poll,15,{
+  status=service and "Background service" or "Alert panel",
+  view=function() return showHistory and historyRows() or currentRows end,
+  toggle=function() showHistory=not showHistory end,
+  toggleLabel=function() return showHistory and "RULES" or "LOG" end,
+})

@@ -123,13 +123,22 @@ local CONFIG = {
 
 --============================== dashboard state ==============================
 
-local selectedMonitor=(...)
+local selectedMonitor, mode=...
+local background=mode=="--service"
 local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local settings=dofile(fs.combine(root,"lib/config.lua"))
 local store=dofile(fs.combine(root,"lib/state.lua"))
+local activeService=os._igsServices and os._igsServices.colony
+if activeService and not background then
+    UI.loop("Colony",selectedMonitor,function()
+        return {{"Colony deliveries running in Services"},UI.row("Status",activeService.status)}
+    end,5,{status="Background service"})
+    return
+end
 local monitor
-if selectedMonitor and selectedMonitor~="" then
+if background then monitor=nil
+elseif selectedMonitor and selectedMonitor~="" then
     assert(peripheral.hasType(selectedMonitor,"monitor"),"Not a monitor: "..selectedMonitor)
     monitor=assert(peripheral.wrap(selectedMonitor))
 else monitor=peripheral.find("monitor") end
@@ -1584,6 +1593,7 @@ local function cycleLoop()
     end
 end
 
+if background then cycleLoop();return end
 local restore=UI.applyPalette(display)
 local ok,err=pcall(function() parallel.waitForAny(cycleLoop,monitorLoop) end)
 pcall(UI.clear,display)

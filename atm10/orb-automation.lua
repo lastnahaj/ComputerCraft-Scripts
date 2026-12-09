@@ -171,4 +171,4 @@ local function collect()
   return rows
 end
 
-UI.loop("Powah Orb Automation",monitor,collect,5,{status="Recipe queue"})
+UI.loop("Powah Orb Automation",monitor,collect,5,{status="Recipe queue",service="orb"})

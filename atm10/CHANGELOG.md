@@ -1,6 +1,9 @@
 # IGS Control Suite changelog
 
-## Unreleased
+## 0.3.0 Beta 1
+
+- Add optional startup services and a persistent Factory Alerts log.
+- Add low-fluid alert rules and a terminal settings editor.
 
 - Add a setup command for persistent module configurations.
 - Track modern storage bridge crafts during calculation.

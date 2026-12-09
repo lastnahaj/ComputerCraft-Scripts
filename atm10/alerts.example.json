@@ -8,6 +8,7 @@
   "rules": [
     {"label": "Glass stock", "kind": "stock", "peripheral": "me_bridge_0", "item": "minecraft:glass", "minimum": 128},
     {"label": "Factory power", "kind": "power", "peripheral": "energy_detector_0", "minimum": 1},
+    {"label": "Coolant reserve", "kind": "fluid", "peripheral": "fluid_tank_0", "slot": 1, "minimum": 4000},
     {"label": "Storage bridge", "kind": "disconnect", "peripheral": "me_bridge_0"},
     {"label": "SCADA facility alarm", "kind": "scada", "peripheral": "redstone_relay_0", "side": "front"}
   ]

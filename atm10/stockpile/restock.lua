@@ -101,4 +101,4 @@ local function collect()
   return rows
 end
 
-UI.loop("Stockpile Restock",monitor,collect,30,{status="Stock targets"})
+UI.loop("Stockpile Restock",monitor,collect,30,{status="Stock targets",service="restock"})

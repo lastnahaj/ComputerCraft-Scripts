@@ -105,4 +105,4 @@ local function collect()
   return rows
 end
 
-UI.loop("Factory History",monitor,collect,30,{status="Saved trends"})
+UI.loop("Factory History",monitor,collect,30,{status="Saved trends",service="history"})

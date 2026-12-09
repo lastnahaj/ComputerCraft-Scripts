@@ -1,0 +1,11 @@
+{
+  "enabled": false,
+  "monitor": "",
+  "services": {
+    "alerts": {"enabled": false},
+    "history": {"enabled": false},
+    "restock": {"enabled": false, "bridge": "me_bridge_0"},
+    "orb": {"enabled": false},
+    "colony": {"enabled": false}
+  }
+}
