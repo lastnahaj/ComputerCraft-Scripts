@@ -69,7 +69,14 @@ local function findBridge()
     return peripheral.find("me_bridge") or peripheral.find("meBridge")
 end
 
+local chosenMonitor=(...)
+local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
+local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local allMonitors = { peripheral.find("monitor") }
+if chosenMonitor and chosenMonitor~="" then
+    assert(peripheral.hasType(chosenMonitor,"monitor"),"Not a monitor: "..chosenMonitor)
+    allMonitors={assert(peripheral.wrap(chosenMonitor))}
+end
 if #allMonitors == 0 then
     error("no monitor found. attach an advanced monitor via wired modem or directly.", 0)
 end
@@ -223,10 +230,14 @@ local function fmtRate(r)
 end
 
 local function writeAt(x, y, text, fg, bg)
-    monitor.setCursorPos(x, y)
+    local w,h=monitor.getSize()
+    if y<1 or y>h or x>w then return end
+    text=tostring(text)
+    if x<1 then text=text:sub(2-x);x=1 end
+    monitor.setCursorPos(x,y)
     if fg then monitor.setTextColor(fg) end
     if bg then monitor.setBackgroundColor(bg) end
-    monitor.write(text)
+    monitor.write(text:sub(1,w-x+1))
 end
 local function center(y, text, fg, bg, w)
     writeAt(math.max(1, math.floor((w - #text) / 2) + 1), y, text, fg, bg)
@@ -354,9 +365,9 @@ local function itemAmount(it) return tonumber(it.count) or tonumber(it.amount) o
 local function pollOnce()
     local bridge = findBridge()
     if not bridge then
-        state.status, state.err = "nobridge", "no me bridge peripheral"; return
+        prevSnap,prevTime=nil,nil; state.status, state.err = "nobridge", "no me bridge peripheral"; return
     end
-    if bridge ~= apiRef then apiRef = bridge; buildApi(bridge) end
+    if bridge ~= apiRef then apiRef = bridge; buildApi(bridge); prevSnap,prevTime=nil,nil end
 
     -- read energy and item storage first — these are used as an online probe
     local energy = api.storedEnergy()
@@ -371,7 +382,7 @@ local function pollOnce()
     else
         up = (type(energy) == "number") or (type(maxE) == "number") or itemStore.ok
     end
-    if not up then state.status, state.err = "offline", "system offline / no power"; return end
+    if not up then prevSnap,prevTime=nil,nil; state.status, state.err = "offline", "system offline / no power"; return end
 
     -- energy
     state.energy    = tonumber(energy) or 0
@@ -678,7 +689,7 @@ local function drawCraftJobs(x, y, w, rows)
 end
 
 local function drawThroughput(x, y, w)
-    writeAt(x, y, "THROUGHPUT", TH.accent, TH.bg)
+    writeAt(x, y, "NET STOCK CHANGE", TH.accent, TH.bg)
     if not state.itemDataOk then
         writeAt(x, y + 1, "item data unavailable", TH.warn, TH.bg)
         return y + 2
@@ -864,7 +875,11 @@ local function renderOne(mon, isSecondary)
     monitor = mon
     local w, h = monitor.getSize()
     local ok, err = pcall(function()
-        if state.status == "online" then
+        if w<28 or h<12 then
+            clearScreen();writeAt(1,1,"IGS / AE2",TH.accent,TH.bg)
+            writeAt(1,3,"Increase monitor size",TH.warn,TH.bg)
+            writeAt(1,4,"or lower text scale.",TH.label,TH.bg)
+        elseif state.status == "online" then
             if isSecondary then drawSecondary(w, h) else drawPrimary(w, h) end
         elseif state.status == "offline" then
             drawAlert(w, h, "SYSTEM OFFLINE", TH.bad)
@@ -884,15 +899,38 @@ local function renderOne(mon, isSecondary)
     end
 end
 
+local activity=false
+local primaryHits={}
 local function renderLoop()
     while true do
         anim.frame = anim.frame + 1
-        renderOne(primaryMon, false)
-        if secondaryMon then renderOne(secondaryMon, true) end
+        renderOne(primaryMon,activity)
+        local w,h=primaryMon.getSize()
+        primaryHits={}
+        if h>=4 and w>=16 then
+            local a=math.floor(w/3);local b=math.floor(w*2/3)
+            UI.button(primaryMon,primaryHits,1,h,a,activity and "POWER" or "ACTIVITY","view")
+            UI.button(primaryMon,primaryHits,a+1,h,b-a,"RATE "..CONFIG.pollInterval.."s","rate")
+            UI.button(primaryMon,primaryHits,b+1,h,w-b,"EXIT","exit")
+        end
+        if secondaryMon then renderOne(secondaryMon,true) end
         sleep(1 / CONFIG.frameRate)
     end
 end
-
---============================== run ==========================================
-clearScreen()
-parallel.waitForAny(dataLoop, renderLoop, tpsLoop)
+local function inputLoop()
+    while true do
+        local ev,a,b,c=os.pullEvent()
+        local action
+        if ev=="monitor_touch" and a==peripheral.getName(primaryMon) then action=UI.hit(primaryHits,b,c)
+        elseif ev=="key" then
+            if a==keys.q then action="exit" elseif a==keys.tab then action="view" elseif a==keys.r then action="rate" end
+        elseif ev=="peripheral_detach" and (a==peripheral.getName(primaryMon) or secondaryMon and a==peripheral.getName(secondaryMon)) then return end
+        if action=="exit" then return
+        elseif action=="view" then activity=not activity
+        elseif action=="rate" then CONFIG.pollInterval=CONFIG.pollInterval==5 and 10 or CONFIG.pollInterval==10 and 20 or 5 end
+    end
+end
+local ok,err=pcall(function() parallel.waitForAny(dataLoop,renderLoop,tpsLoop,inputLoop) end)
+pcall(function() UI.clear(primaryMon);primaryMon.setCursorPos(1,1) end)
+if secondaryMon then pcall(function() UI.clear(secondaryMon) end) end
+if not ok then printError(err) end

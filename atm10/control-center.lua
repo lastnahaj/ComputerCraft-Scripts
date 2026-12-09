@@ -3,7 +3,9 @@
 -- Read-only, standalone CC:Tweaked application.
 local args = {...}
 local screen = term.current()
-local monitorName = args[1]
+local monitorName = args[1]; if monitorName=="" then monitorName=nil end
+local UI=dofile(fs.combine(fs.getDir(shell.getRunningProgram()),"lib/panel.lua"))
+local hits={};local interval=5
 if monitorName then
   assert(peripheral.hasType(monitorName, "monitor"), "Not a monitor: "..monitorName)
   screen = assert(peripheral.wrap(monitorName))
@@ -116,55 +118,55 @@ local function collect()
 end
 local function draw()
   local w,h=screen.getSize()
-  bg(colors.black);screen.clear()
-  bg(colors.blue);line(1,(" IGS Control | "..tabs[tab]..string.rep(" ",w)),colors.white)
-  bg(colors.black)
-  if h<7 then line(2,"Use a larger display.",colors.orange);return end
-  line(2,("Device %d/%d"):format(#names==0 and 0 or index,#names),colors.cyan)
-  line(3,names[index] or "No device",colors.lightGray)
+  UI.clear(screen)
+  UI.band(screen,1," IGS / "..tabs[tab],colors.white,colors.blue)
+  if h<7 or w<20 then UI.line(screen,2,"Use a larger display",colors.orange);hits={};return end
+  hits={}
+  for i,t in ipairs(tabs) do
+    local x=math.floor((i-1)*w/#tabs)+1
+    UI.button(screen,hits,x,2,math.floor(i*w/#tabs)+1-x,t,"tab"..i,i==tab)
+  end
+  UI.line(screen,3,("Device %d/%d | %s"):format(#names==0 and 0 or index,#names,names[index] or "None"),colors.cyan)
   local visible=h-5
   offset=math.max(0,math.min(offset,math.max(0,#rows-visible)))
-  for i=1,visible do
-    local r=rows[i+offset]
-    if r then line(i+3,r[1],r[2]) end
-  end
-  line(h-1,"<Tab    Device >    Scroll",colors.cyan)
-  line(h,"1-4 tabs | arrows | Q quit",colors.gray)
+  for i=1,visible do local r=rows[i+offset];if r then UI.line(screen,i+3,r[1],r[2]) end end
+  local labels={{"<DEV","devprev"},{"DEV>","devnext"},{"UP","up"},{"DOWN","down"}}
+  for i,b in ipairs(labels) do local x=math.floor((i-1)*w/4)+1;UI.button(screen,hits,x,h-1,math.floor(i*w/4)+1-x,b[1],b[2]) end
+  labels={{"REFRESH","refresh"},{interval.."s","rate"},{"EXIT","exit"}}
+  for i,b in ipairs(labels) do local x=math.floor((i-1)*w/3)+1;UI.button(screen,hits,x,h,math.floor(i*w/3)+1-x,b[1],b[2]) end
 end
 local function changeTab(d) tab=(tab-1+d)%#tabs+1;index=1;offset=0;collect() end
 local function changeDevice(d)
   if #names>0 then index=(index-1+d)%#names+1 end
   offset=0;collect()
 end
+local timer
 local function run()
   collect();draw()
-  local timer=os.startTimer(5)
+  timer=os.startTimer(interval)
   while true do
-    local ev,a,b,c=os.pullEvent()
-    if ev=="timer" and a==timer then collect();timer=os.startTimer(5)
+    local ev,a,b,c=os.pullEvent();local action
+    if ev=="timer" and a==timer then collect();timer=os.startTimer(interval)
     elseif ev=="key" then
-      if a==keys.q then return
-      elseif a==keys.one or a==keys.two or a==keys.three or a==keys.four then
-        tab=({[keys.one]=1,[keys.two]=2,[keys.three]=3,[keys.four]=4})[a];index=1;offset=0;collect()
-      elseif a==keys.left then changeDevice(-1)
-      elseif a==keys.right then changeDevice(1)
-      elseif a==keys.up then offset=offset-1
-      elseif a==keys.down then offset=offset+1
-      elseif a==keys.tab then changeTab(1) end
-    elseif ev=="monitor_touch" and a==monitorName then
-      local w,h=screen.getSize()
-      if c==h-1 then
-        if b<=w/3 then changeTab(1)
-        elseif b<=2*w/3 then changeDevice(1)
-        else offset=offset+1;if offset>#rows-math.max(1,h-5) then offset=0 end end
-      end
+      local map={[keys.q]="exit",[keys.one]="tab1",[keys.two]="tab2",[keys.three]="tab3",[keys.four]="tab4",[keys.left]="devprev",[keys.right]="devnext",[keys.up]="up",[keys.down]="down",[keys.r]="refresh",[keys.tab]="rate"}
+      action=map[a]
+    elseif ev=="monitor_touch" and a==monitorName or ev=="mouse_click" and not monitorName then action=UI.hit(hits,b,c)
     elseif ev=="peripheral" or ev=="peripheral_detach" then
       if a==monitorName and ev=="peripheral_detach" then return end
       collect()
     end
+    if action=="exit" then return
+    elseif action and action:match("^tab%d$") then tab=tonumber(action:sub(4));index=1;offset=0;collect()
+    elseif action=="devprev" then changeDevice(-1)
+    elseif action=="devnext" then changeDevice(1)
+    elseif action=="up" then offset=offset-1
+    elseif action=="down" then offset=offset+1
+    elseif action=="refresh" then collect()
+    elseif action=="rate" then interval=interval==5 and 10 or interval==10 and 20 or 5;os.cancelTimer(timer);timer=os.startTimer(interval) end
     draw()
   end
 end
 local ok,err=pcall(run)
+if timer then os.cancelTimer(timer) end
 pcall(function() bg(colors.black);fg(colors.white);screen.clear();screen.setCursorPos(1,1) end)
 if not ok then printError(err) end

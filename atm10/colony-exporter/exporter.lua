@@ -109,7 +109,7 @@ local CONFIG = {
     writeSnapshot      = true,
     snapshotItemLimit  = 250,    -- prevents CC computer disk exhaustion
     staleAfterSeconds  = 3600,
-    debug              = true,
+    debug              = false,
 
     blacklistNames = {
         ["minecraft:air"] = true,
@@ -123,7 +123,20 @@ local CONFIG = {
 
 --============================== dashboard state ==============================
 
-local monitor = peripheral.find("monitor")
+local selectedMonitor=(...)
+local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
+local UI=dofile(fs.combine(root,"lib/panel.lua"))
+local monitor
+if selectedMonitor and selectedMonitor~="" then
+    assert(peripheral.hasType(selectedMonitor,"monitor"),"Not a monitor: "..selectedMonitor)
+    monitor=assert(peripheral.wrap(selectedMonitor))
+else monitor=peripheral.find("monitor") end
+local dataDir="/igs-control-data/colony"
+fs.makeDir(dataDir)
+for _,k in ipairs({"stateFile","logFile","missingFile","snapshotFile"}) do
+    CONFIG[k]=fs.combine(dataDir,CONFIG[k])
+end
+CONFIG.dryRun=true -- preview build; no machine writes regardless of display interactions
 local dashboard = {
     status = "STARTING",
     message = "Waiting for first scan",
@@ -1168,118 +1181,43 @@ local function kindColor(kind)
     return DASH_COLORS.info
 end
 
-local function renderMonitor()
-    if not monitor then return end
-
-    local w, h = monitor.getSize()
-    monitor.setBackgroundColor(DASH_COLORS.bg)
-    monitor.setTextColor(DASH_COLORS.value)
-    monitor.clear()
-
-    clearRow(monitor, 1, w, DASH_COLORS.titleBg)
-    local title = "IGS | COLONY EXPORTER"
-    local mode = CONFIG.dryRun and "DRY RUN" or "LIVE"
-    writeAt(monitor, 2, 1, fit(title, math.max(1, w - #mode - 4)),
-        DASH_COLORS.title, DASH_COLORS.titleBg)
-    writeAt(monitor, math.max(2, w - #mode), 1, mode,
-        CONFIG.dryRun and DASH_COLORS.warn or DASH_COLORS.good,
-        DASH_COLORS.titleBg)
-
-    local statusColor = dashboard.status == "ONLINE" and DASH_COLORS.good
-        or (dashboard.status == "SCANNING" and DASH_COLORS.info or DASH_COLORS.bad)
-
-    writeAt(monitor, 2, 3, "STATUS", DASH_COLORS.label)
-    writeAt(monitor, 10, 3, fit(dashboard.status, math.max(1, w - 11)), statusColor)
-
-    writeAt(monitor, 2, 4,
-        fit(dashboard.message, math.max(1, w - 2)), DASH_COLORS.value)
-
-    local summary = ("Requests %d | %s %d | Craft %d | Unresolved %d")
-        :format(
-            dashboard.requestCount,
-            CONFIG.dryRun and "Plan" or "Sent",
-            dashboard.moved,
-            dashboard.crafted,
-            #dashboard.unresolved
-        )
-    writeAt(monitor, 2, 6, fit(summary, math.max(1, w - 2)), DASH_COLORS.info)
-
-    local counts = {}
-    for _, entry in ipairs(dashboard.unresolved) do
-        local kind = tostring(entry.kind or "MISSING")
-        counts[kind] = (counts[kind] or 0) + 1
-    end
-
-    local categories = {
-        {"MISSING", counts.MISSING or 0},
-        {"CRAFTING", counts.CRAFTING or 0},
-        {"MANUAL", counts.MANUAL or 0},
-        {"COLONY", counts.COLONY or 0},
-        {"BLOCKED", (counts.OUTPUT_BLOCKED or 0)
-            + (counts.OUTPUT_FULL or 0)
-            + (counts.CONFIG_ERROR or 0)},
-    }
-
-    local x = 2
-    for _, pair in ipairs(categories) do
-        local text = pair[1] .. ":" .. pair[2]
-        if x + #text <= w then
-            writeAt(monitor, x, 8, text, kindColor(pair[1]))
-            x = x + #text + 2
-        end
-    end
-
-    local listStart = 10
-    local footerRows = 2
-    local availableRows = math.max(0, h - listStart - footerRows + 1)
-
-    if availableRows > 0 then
-        writeAt(monitor, 2, listStart - 1, "CURRENT REQUESTS / ACTIONS", DASH_COLORS.label)
-    end
-
-    for i = 1, math.min(#dashboard.unresolved, availableRows) do
-        local entry = dashboard.unresolved[i]
-        local kind = tostring(entry.kind or "MISSING")
-        local prefix = ("[%s] x%d "):format(kind, normalizeCount(entry.count))
-        local text = prefix .. tostring(entry.name or "?")
-        writeAt(monitor, 2, listStart + i - 1,
-            fit(text, math.max(1, w - 2)), kindColor(kind))
-    end
-
-    if #dashboard.unresolved == 0 and availableRows > 0 then
-        writeAt(monitor, 2, listStart, "No unresolved colony requests.",
-            DASH_COLORS.good)
-    elseif #dashboard.unresolved > availableRows and availableRows > 0 then
-        local more = #dashboard.unresolved - availableRows
-        writeAt(monitor, math.max(2, w - #("+" .. more .. " more")),
-            h - 2, "+" .. more .. " more", DASH_COLORS.label)
-    end
-
-    clearRow(monitor, h - 1, w, DASH_COLORS.panel)
-    clearRow(monitor, h, w, DASH_COLORS.panel)
-    writeAt(monitor, 2, h - 1,
-        "Missing list: " .. CONFIG.missingFile, DASH_COLORS.value, DASH_COLORS.panel)
-
-    local age = dashboard.lastUpdate > 0
-        and math.max(0, math.floor(os.epoch("utc") / 1000) - dashboard.lastUpdate)
-        or 0
-    local footer = ("Next scan <= %ds | updated %ds ago")
-        :format(CONFIG.pollInterval, age)
-    writeAt(monitor, 2, h, fit(footer, math.max(1, w - 2)),
-        DASH_COLORS.value, DASH_COLORS.panel)
-end
-
 local function monitorLoop()
-    if not monitor then
-        while true do sleep(3600) end
-    end
-
-    while true do
-        local ok, err = pcall(renderMonitor)
-        if not ok then
-            log("Monitor render error: " .. tostring(err))
+    local display=monitor or term.current()
+    local offset,hits=0,{}
+    local function draw()
+        local age=dashboard.lastUpdate>0 and math.max(0,math.floor(os.epoch("utc")/1000)-dashboard.lastUpdate) or 0
+        local rows={
+            {"DRY RUN | "..dashboard.status,colors.orange},
+            {dashboard.message,colors.lightGray},
+            {"Requests: "..dashboard.requestCount.." | Planned: "..dashboard.moved.." | Craft plan: "..dashboard.crafted,colors.cyan},
+            {"Unresolved: "..#dashboard.unresolved,colors.white}
+        }
+        for _,entry in ipairs(dashboard.unresolved) do
+            local kind=tostring(entry.kind or "MISSING")
+            rows[#rows+1]={"["..kind.."] x"..normalizeCount(entry.count).." "..tostring(entry.name or "?"),kindColor(kind)}
+            if entry.target then rows[#rows+1]={"  "..tostring(entry.target),colors.lightGray} end
         end
-        sleep(CONFIG.monitorRefresh)
+        if #dashboard.unresolved==0 then rows[#rows+1]={"No unresolved entries in last scan",colors.lime} end
+        offset,hits=UI.page(display,"Colony Preview",rows,offset,"DRY RUN "..age.."s ago")
+        local w,h=display.getSize()
+        if h>=5 and w>=16 then
+            hits={}
+            local labels={{"<","prev"},{">","next"},{"EXIT","exit"}}
+            for i,b in ipairs(labels) do local x=math.floor((i-1)*w/3)+1
+                UI.button(display,hits,x,h,math.floor(i*w/3)+1-x,b[1],b[2]) end
+        end
+    end
+    local timer=os.startTimer(1)
+    while true do
+        draw()
+        local ev,a,b,c=os.pullEvent()
+        local action
+        if ev=="timer" and a==timer then timer=os.startTimer(1)
+        elseif ev=="monitor_touch" and monitor and a==peripheral.getName(monitor) or ev=="mouse_click" and not monitor then action=UI.hit(hits,b,c)
+        elseif ev=="key" then if a==keys.q then action="exit" elseif a==keys.up then action="prev" elseif a==keys.down then action="next" end
+        elseif ev=="peripheral_detach" and monitor and a==peripheral.getName(monitor) then os.cancelTimer(timer);return end
+        if action=="exit" then os.cancelTimer(timer);return
+        elseif action=="prev" or action=="next" then local _,h=display.getSize();offset=math.max(0,offset+(action=="prev" and -1 or 1)*math.max(1,h-3)) end
     end
 end
 
@@ -1632,4 +1570,6 @@ local function cycleLoop()
     end
 end
 
-parallel.waitForAll(cycleLoop, monitorLoop)
+local ok,err=pcall(function() parallel.waitForAny(cycleLoop,monitorLoop) end)
+if monitor then pcall(function() UI.clear(monitor) end) end
+if not ok then printError(err) end
