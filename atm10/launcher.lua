@@ -1,23 +1,12 @@
--- IGS Control Suite 0.2 | interactive application launcher
+-- IGS Control Suite | application hub
 local args={...};local name=args[1];if name=="" then name=nil end
 local root=fs.getDir(shell.getRunningProgram())
 local P=dofile(fs.combine(root,"lib/panel.lua"))
 local s=P.open(name)
-local apps={
- {"Control Center","control-center.lua","monitor"},
- {"Power Network","power-monitor.lua","power","all"},
- {"Powah Dashboard","power-monitor.lua","power","powah"},
- {"Mekanism Dashboard","power-monitor.lua","power","mekanism"},
- {"AE2 Resource Monitor","ae2-monitor/monitor.lua","ae2"},
- {"ME / RS Storage Browser","storage-browser.lua","storage"},
- {"MineColonies Preview","colony-exporter/exporter.lua","colony"},
- {"Extreme Reactors","extreme-reactors/monitor.lua","monitor"},
- {"Draconic Reactor","draconic-monitor/monitor.lua","monitor"},
- {"ME Stockpile Preview","stockpile/preview.lua","stock"},
- {"Powah Orb Inventory","inventory-monitor.lua","inventory"},
- {"Apiary / Farm Output","inventory-monitor.lua","inventory"},
- {"Inventory Monitor","inventory-monitor.lua","inventory"}
-}
+local registry=dofile(fs.combine(root,"lib/registry.lua"))
+local devices=registry.scan()
+local apps=registry.apps
+local status
 local offset,selected=0,1
 local hits={}
 local function draw()
@@ -25,13 +14,18 @@ local function draw()
   local w,h=s.getSize()
   P.band(s,1," IGS CONTROL SUITE / ATM10",colors.white,colors.blue)
   if h<5 or w<16 then P.line(s,2,"Use a larger display");hits={};return end
-  P.band(s,2," Select a module | Preview edition",colors.cyan,colors.gray)
+  P.band(s,2,status or (" "..registry.version.." | "..#devices.." connected"),colors.cyan,colors.gray)
   local visible=h-3
   offset=math.max(0,math.min(offset,math.max(0,#apps-visible)))
   hits={}
   for i=1,visible do
     local index=offset+i;local app=apps[index]
-    if app then P.button(s,hits,1,i+2,w,("%02d  %s"):format(index,app[1]),index,index==selected) end
+    if app then
+      local unavailable=registry.unavailable(app,root,devices)
+      local label=(unavailable and "- " or "+ ")..app.name
+      if w>=44 then label=label.." / "..app.category end
+      P.menuRow(s,hits,1,i+2,w,label,index,index==selected)
+    end
   end
   local labels={{"<","prev"},{">","next"},{"OPEN","open"},{"EXIT","exit"}}
   for i,b in ipairs(labels) do
@@ -79,16 +73,20 @@ local function choose(label,candidates)
   end
 end
 local function launch(index)
-  local app=apps[index];local av={}
+  devices=registry.scan()
+  local app=apps[index]
+  local reason=registry.unavailable(app,root,devices)
+  if reason then status=reason;return end
+  status=nil
+  local av={}
   local previous=term.current()
   term.setBackgroundColor(colors.black);term.setTextColor(colors.white);term.clear();term.setCursorPos(1,1)
-  print("IGS / "..app[1])
+  print(app.name)
   local mon=name or ""
-  if app[3]=="stock" or app[3]=="storage" then
-    local bs={}
-    for _,n in ipairs(peripheral.getNames()) do local m=P.methods(n);if m.getItems or m.listItems then bs[#bs+1]=n end end
+  if app.mode=="stock" or app.mode=="storage" then
+    local bs=registry.candidates(devices,app.requirements[1].matches)
     local bridge=choose("Storage bridge:",bs);if not bridge then return end
-    if app[3]=="stock" then
+    if app.mode=="stock" then
       if name then P.band(s,2,"Enter target path on computer",colors.white,colors.gray) end
       local target=ask("Target JSON path (blank = example): ")
       av={bridge,target~="" and target or fs.combine(root,"stockpile/targets.example.json"),mon}
@@ -96,31 +94,36 @@ local function launch(index)
       if name then P.band(s,2,"Enter search on computer",colors.white,colors.gray) end
       av={bridge,mon,ask("Search (blank = all): ")}
     end
-  elseif app[3]=="inventory" then
-    local inv=choose("Select exposed inventory:",P.find({"list"}));if not inv then return end
+  elseif app.mode=="inventory" then
+    local inv=choose("Select exposed inventory:",registry.candidates(devices,app.requirements[1].matches));if not inv then return end
     av={inv,mon}
-  elseif app[3]=="power" then av={mon,app[4]}
-  elseif app[3]=="ae2" or app[3]=="colony" then
+  elseif app.mode=="power" then av={mon,app.profile}
+  elseif app.mode=="ae2" or app.mode=="colony" then
     if name then av={name} end
     print("This module uses a dedicated monitor; colony is dry-run.")
   elseif name then av={name} end
-  local ok,result=pcall(shell.run,fs.combine(root,app[2]),table.unpack(av))
+  local ok,result=pcall(shell.run,fs.combine(root,app.path),table.unpack(av))
   term.redirect(previous)
-  if not ok then printError(result) elseif not result then printError("Program exited with an error") end
+  if not ok then printError(result) end
+  if not ok or not result then status="Module error. See computer terminal." end
 end
+local function run()
 draw()
 while true do
-  local ev,a,b,c=os.pullEvent();local action
+  local ev,a,b,c=os.pullEvent();local action;local redraw=false
   if ev=="monitor_touch" and a==name or ev=="mouse_click" and not name then action=P.hit(hits,b,c)
   elseif ev=="key" then
     if a==keys.q then action="exit"
     elseif a==keys.enter then action="open"
     elseif a==keys.down or a==keys.up then
+      status=nil;redraw=true
       selected=math.max(1,math.min(#apps,selected+(a==keys.up and -1 or 1)))
       local _,h=s.getSize();offset=math.max(0,math.min(selected-1,math.max(offset,selected-math.max(1,h-3))))
     end
   elseif ev=="mouse_scroll" and not name then action=a<0 and "prev" or "next"
-  elseif ev=="peripheral_detach" and a==name then break end
+  elseif ev=="peripheral_detach" and a==name then break
+  elseif ev=="peripheral" or ev=="peripheral_detach" then devices=registry.scan();status=nil;redraw=true
+  elseif ev=="monitor_resize" and a==name or ev=="term_resize" and not name then redraw=true end
   if action=="exit" then break
   elseif action=="prev" or action=="next" then
     local _,h=s.getSize();offset=math.max(0,math.min(math.max(0,#apps-math.max(1,h-3)),offset+(action=="prev" and -1 or 1)*math.max(1,h-3)));selected=offset+1
@@ -128,6 +131,12 @@ while true do
     selected=type(action)=="number" and action or selected
     launch(selected)
   end
-  draw()
+  if action or redraw then draw() end
 end
 pcall(function() P.clear(s);s.setCursorPos(1,1) end)
+end
+
+local restore=P.applyPalette(s)
+local ok,err=pcall(run)
+restore()
+if not ok then error(err,0) end

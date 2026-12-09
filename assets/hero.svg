@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" role="img" aria-labelledby="title desc">
+  <title id="title">IGS Control Suite</title>
+  <desc id="desc">Monitor. Automate. Control.</desc>
+  <rect width="1280" height="320" rx="24" fill="#0B1120"/>
+  <rect x="24" y="24" width="1232" height="272" rx="16" fill="none" stroke="#334155" stroke-width="2"/>
+  <path d="M80 112l76-44 76 44v88l-76 44-76-44z" fill="#111C2E" stroke="#38BDF8" stroke-width="4"/>
+  <path d="M103 168h23l14-29 25 46 18-30h26" fill="none" stroke="#2DD4BF" stroke-linecap="round" stroke-linejoin="round" stroke-width="6"/>
+  <g font-family="system-ui, sans-serif">
+    <text x="278" y="119" fill="#94A3B8" font-size="21" letter-spacing="4">INFINITE GAMING SERVERS</text>
+    <text x="274" y="183" fill="#F1F5F9" font-size="58" font-weight="700">IGS Control Suite</text>
+    <text x="278" y="227" fill="#38BDF8" font-size="28">Monitor. Automate. Control.</text>
+  </g>
+</svg>

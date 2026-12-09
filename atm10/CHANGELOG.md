@@ -1,5 +1,12 @@
 # IGS Control Suite changelog
 
+## Unreleased
+
+- Show module availability and connected peripheral counts in the launcher.
+- Add IGS Diagnostics for inspecting peripheral types and methods.
+- Share the Midnight palette across the launcher and panel-based dashboards.
+- Add automated Lua syntax, launch path, and mocked launcher checks.
+
 ## 0.2.0-dev | Touchscreen update
 
 - Common color theme, clipped text, adaptive page sizing, hitboxes, page navigation, manual refresh, session polling-rate control, capacity gauges, and keyboard/mouse fallback.

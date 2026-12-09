@@ -1,0 +1,107 @@
+local R = {version = "0.3.0-dev"}
+
+local function hasType(device, ...)
+  for _, kind in ipairs({...}) do
+    if device.types[kind] then return true end
+  end
+  return false
+end
+
+local function storage(device)
+  return device.methods.getItems or device.methods.listItems
+end
+
+local function meBridge(device)
+  return hasType(device, "me_bridge", "meBridge")
+end
+
+function R.power(device, profile)
+  local key, m = device.key, device.methods
+  local powah = key:find("powah", 1, true) or key:find("uraninite_reactor", 1, true)
+  local fission = m.getDamagePercent and m.getActualBurnRate
+  local fusion = key:find("fusion", 1, true)
+  local induction = key:find("induction", 1, true)
+  local turbine = key:find("turbine", 1, true)
+  if profile == "powah" then return powah end
+  if profile == "mekanism" then
+    return fission or fusion or induction or turbine or key:find("mekanism", 1, true)
+  end
+  return powah or fission or fusion or induction or turbine
+    or (m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy))
+end
+
+local function requirement(message, matches)
+  return {message = message, matches = matches}
+end
+
+local inventory = requirement("Connect an exposed inventory", function(d) return d.methods.list end)
+local bridge = requirement("Connect a bridge with getItems or listItems", storage)
+local monitor = requirement("Connect a monitor", function(d) return d.types.monitor end)
+
+R.apps = {
+  {id="center", name="IGS Control Center", category="System Tools", path="control-center.lua"},
+  {id="diagnostics", name="IGS Diagnostics", category="System Tools", path="diagnostics.lua"},
+  {id="energy", name="IGS Energy", category="Energy", path="power-monitor.lua", mode="power", profile="all"},
+  {id="powah", name="IGS Powah", category="Energy", path="power-monitor.lua", mode="power", profile="powah"},
+  {id="mekanism", name="IGS Mekanism", category="Energy", path="power-monitor.lua", mode="power", profile="mekanism"},
+  {id="storage", name="IGS Storage", category="Storage", path="storage-browser.lua", mode="storage", requirements={bridge}},
+  {id="ae2", name="IGS Storage | AE2", category="Storage", path="ae2-monitor/monitor.lua", mode="ae2",
+    requirements={monitor, requirement("Connect an AE2 ME Bridge", meBridge)}},
+  {id="stockpile", name="IGS Stockpile", category="Automation", path="stockpile/preview.lua", mode="stock", requirements={bridge}},
+  {id="colony", name="IGS Colony", category="Automation", path="colony-exporter/exporter.lua", mode="colony",
+    requirements={
+      requirement("ME Bridge needs getItems and exportItem", function(d)
+        return meBridge(d) and d.methods.getItems and d.methods.exportItem
+      end),
+      requirement("Connect a Colony Integrator with getRequests", function(d)
+        return hasType(d, "colony_integrator", "colonyIntegrator") and d.methods.getRequests
+      end)
+    }},
+  {id="reactor", name="IGS Reactor", category="Reactors", path="extreme-reactors/monitor.lua",
+    requirements={requirement("Connect an Extreme Reactors computer port", function(d)
+      local m = d.methods
+      return (m.getNumberOfControlRods and m.getFuelAmount)
+        or (m.getRotorSpeed and m.getEnergyProducedLastTick)
+    end)}},
+  {id="draconic", name="IGS Draconic", category="Reactors", path="draconic-monitor/monitor.lua",
+    requirements={requirement("Connect a device with getReactorInfo", function(d) return d.methods.getReactorInfo end)}},
+  {id="orb", name="IGS Powah | Orb Inventory", category="Resource Production", path="inventory-monitor.lua", mode="inventory", requirements={inventory}},
+  {id="apiary", name="IGS Apiary | Output", category="Resource Production", path="inventory-monitor.lua", mode="inventory", requirements={inventory}},
+  {id="inventory", name="IGS Inventory", category="Resource Production", path="inventory-monitor.lua", mode="inventory", requirements={inventory}},
+}
+
+function R.scan()
+  local devices = {}
+  for _, name in ipairs(peripheral.getNames()) do
+    local kinds = {peripheral.getType(name)}
+    if kinds[1] then
+      local device = {name=name, types={}, methods={}, key=(name.." "..table.concat(kinds, " ")):lower()}
+      for _, kind in ipairs(kinds) do device.types[kind] = true end
+      for _, method in ipairs(peripheral.getMethods(name) or {}) do device.methods[method] = true end
+      devices[#devices+1] = device
+    end
+  end
+  table.sort(devices, function(a, b) return a.name < b.name end)
+  return devices
+end
+
+function R.candidates(devices, matches)
+  local names = {}
+  for _, device in ipairs(devices) do
+    if matches(device) then names[#names+1] = device.name end
+  end
+  return names
+end
+
+function R.unavailable(app, root, devices)
+  local path = fs.combine(root, app.path)
+  if not fs.exists(path) or fs.isDir(path) then return "Missing file: "..app.path end
+  for _, rule in ipairs(app.requirements or {}) do
+    if #R.candidates(devices, rule.matches) == 0 then return rule.message end
+  end
+  if app.profile and #R.candidates(devices, function(d) return R.power(d, app.profile) end) == 0 then
+    return "Connect a matching energy peripheral"
+  end
+end
+
+return R
