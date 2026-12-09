@@ -27,10 +27,9 @@
 local CONFIG = {
     monitorTextScale = 1.0,
     pollInterval     = 5,
-    frameRate        = 4,
+    frameRate        = 2,
     topItemCount     = 20,
     aeToFe           = 2,       -- multiply AE by this for the FE equivalent
-    barEase          = 0.20,
     sparkSamples     = 64,
     sparkRows        = 3,
     twoColMinWidth   = 64,
@@ -77,9 +76,8 @@ if chosenMonitor and chosenMonitor~="" then
     assert(peripheral.hasType(chosenMonitor,"monitor"),"Not a monitor: "..chosenMonitor)
     allMonitors={assert(peripheral.wrap(chosenMonitor))}
 end
-if #allMonitors == 0 then
-    error("no monitor found. attach an advanced monitor via wired modem or directly.", 0)
-end
+local onTerminal = #allMonitors == 0
+if onTerminal then allMonitors={term.current()} end
 local primaryMon, secondaryMon = allMonitors[1], nil
 if CONFIG.primaryMonitor then
     for _, m in ipairs(allMonitors) do
@@ -89,7 +87,7 @@ end
 for _, m in ipairs(allMonitors) do
     if m ~= primaryMon and not secondaryMon then secondaryMon = m end
 end
-for _, m in ipairs(allMonitors) do m.setTextScale(CONFIG.monitorTextScale) end
+for _, m in ipairs(allMonitors) do if m.setTextScale then m.setTextScale(CONFIG.monitorTextScale) end end
 local monitor = primaryMon
 local g_hasSecondary = (secondaryMon ~= nil)
 
@@ -206,8 +204,7 @@ local state = {
     lastUpdate = 0, startEpoch = os.epoch("utc"),
 }
 
-local anim = { energy = 0, frame = 0,
-               item = 0, fluid = 0, chemical = 0, source = 0, soul = 0 }
+local anim = { frame = 0 }
 
 --============================== helpers ======================================
 local function clamp(v, lo, hi) return math.max(lo, math.min(hi, v)) end
@@ -249,7 +246,6 @@ local function fillRow(x, y, width, bg)
     monitor.setBackgroundColor(bg); monitor.setCursorPos(x, y)
     monitor.write(string.rep(" ", width))
 end
-local function easeToward(cur, target, rate) return cur + (target - cur) * rate end
 
 local function drawBar(x, y, width, frac, filledColor, emptyColor)
     frac = clamp(frac, 0, 1)
@@ -385,10 +381,10 @@ local function pollOnce()
     if connected==false or not up then prevSnap,prevTime=nil,nil; state.status, state.err = "offline", "system offline / no power"; return end
 
     -- energy
-    state.energy    = tonumber(energy) or 0
-    state.maxEnergy = tonumber(maxE) or 0
-    state.usage     = tonumber((api.energyUsage())) or 0
-    state.inject    = tonumber((api.avgInjection())) or 0
+    state.energy    = tonumber(energy)
+    state.maxEnergy = tonumber(maxE)
+    state.usage     = tonumber((api.energyUsage()))
+    state.inject    = tonumber((api.avgInjection()))
 
     -- storage classes
     state.storage.item     = itemStore
@@ -420,30 +416,6 @@ local function pollOnce()
     else
         state.chemTypes = 0
     end
-
-    -- combined list: finite items + fluids + chemicals, sorted by amount
-    local combined = {}
-    for _, it in ipairs(state.items) do
-        if not isInf(it.amount) then
-            combined[#combined + 1] = {
-                name = it.name, amount = it.amount, kind = "item"
-            }
-        end
-    end
-    for _, fl in ipairs(state.fluidList) do
-        combined[#combined + 1] = {
-            name = fl.name, amount = fl.amount,
-            kind = "fluid", infinite = isInfMB(fl.amount)
-        }
-    end
-    for _, ch in ipairs(state.chemList) do
-        combined[#combined + 1] = {
-            name = ch.name, amount = ch.amount,
-            kind = "chem", infinite = isInfMB(ch.amount)
-        }
-    end
-    table.sort(combined, function(a, b) return a.amount > b.amount end)
-    state.combined = combined
 
     -- crafting
     local cpus = api.craftCPUs()
@@ -529,6 +501,30 @@ local function pollOnce()
         prevSnap, prevTime = snap, now
     end
 
+    -- combined list: finite items + fluids + chemicals, sorted by amount
+    local combined = {}
+    for _, it in ipairs(state.itemDataOk and state.items or {}) do
+        if not isInf(it.amount) then
+            combined[#combined + 1] = {
+                name = it.name, amount = it.amount, kind = "item"
+            }
+        end
+    end
+    for _, fl in ipairs(state.fluidList) do
+        combined[#combined + 1] = {
+            name = fl.name, amount = fl.amount,
+            kind = "fluid", infinite = isInfMB(fl.amount)
+        }
+    end
+    for _, ch in ipairs(state.chemList) do
+        combined[#combined + 1] = {
+            name = ch.name, amount = ch.amount,
+            kind = "chem", infinite = isInfMB(ch.amount)
+        }
+    end
+    table.sort(combined, function(a, b) return a.amount > b.amount end)
+    state.combined = combined
+
     state.status, state.err, state.lastUpdate = "online", nil, os.epoch("utc")
 end
 
@@ -561,22 +557,19 @@ local function tpsLoop()
 end
 
 --============================== render helpers ===============================
-local function drawTitle(w, label)
-    fillRow(1, 1, w, TH.titleBg)
-    local sweep = (anim.frame % (w + 10)) - 5
-    if sweep >= 1 and sweep <= w then
-        writeAt(sweep, 1, " ", nil, colors.lightBlue)
-    end
-    local dot = SPINNER[(math.floor(anim.frame / 2) % #SPINNER) + 1]
-    center(1, label .. " " .. dot, TH.title, TH.titleBg, w)
+local function drawTitle(_, label)
+    UI.title(monitor,label)
 end
-
 local function drawPower(x, y, w)
-    local frac = state.maxEnergy > 0 and (state.energy / state.maxEnergy) or 0
-    anim.energy = easeToward(anim.energy, frac, CONFIG.barEase)
+    if not state.energy or not state.maxEnergy or state.maxEnergy<=0 then
+        UI.strip(monitor,x,y,w," Network power",TH.accent,colors.brown)
+        writeAt(x,y+1,"Energy readings unavailable",TH.label,TH.bg)
+        return y+3
+    end
+    local frac = state.energy / state.maxEnergy
 
-    writeAt(x, y, "NETWORK POWER", TH.accent, TH.bg)
-    drawBar(x, y + 1, w, anim.energy, fracColor(frac), TH.empty)
+    UI.strip(monitor,x,y,w," Network power",TH.accent,colors.brown)
+    drawBar(x, y + 1, w, frac, fracColor(frac), TH.empty)
 
     -- row 1: AE stored / capacity + %
     local pct = string.format("%d%%", math.floor(frac * 100 + 0.5))
@@ -584,8 +577,8 @@ local function drawPower(x, y, w)
     writeAt(x + w - #pct, y + 2, pct, fracColor(frac), TH.bg)
 
     -- row 2: drain + injection left, FE stored/capacity right
-    local drainStr = "Drain " .. fmt(state.usage)
-        .. (state.inject > 0 and ("  In " .. fmt(state.inject)) or "")
+    local drainStr = "Drain " .. UI.value(state.usage)
+        .. (state.inject and ("  In " .. fmt(state.inject)) or "")
         .. " AE/t"
     writeAt(x, y + 3, drainStr, TH.label, TH.bg)
     local fe = fmt(state.energy * CONFIG.aeToFe)
@@ -596,12 +589,11 @@ local function drawPower(x, y, w)
 end
 
 -- single-row storage entry: Label  used/total pct | animated bar
-local function drawStoreRow(x, y, w, label, d, color, animKey, fallbackText)
+local function drawStoreRow(x, y, w, label, d, color, fallbackText)
     local barW  = math.max(6, math.floor(w * 0.28))
     local textW = w - barW - 1
     local hasUsed = d.ok and d.total > 0 and d.used ~= nil
     local frac = hasUsed and clamp(d.used / d.total, 0, 1) or 0
-    anim[animKey] = easeToward(anim[animKey] or 0, frac, CONFIG.barEase)
 
     writeAt(x, y, label, color, TH.bg)
 
@@ -610,7 +602,7 @@ local function drawStoreRow(x, y, w, label, d, color, animKey, fallbackText)
         local nums = fmt(d.used) .. "/" .. fmt(d.total) .. " " .. pct
         if #nums > textW - #label - 1 then nums = fmt(d.used) .. " " .. pct end
         writeAt(x + textW - #nums, y, nums, usageColor(frac), TH.bg)
-        drawBar(x + textW + 1, y, barW, anim[animKey], usageColor(frac), TH.empty)
+        drawBar(x + textW + 1, y, barW, frac, usageColor(frac), TH.empty)
     elseif d.ok and d.used ~= nil and d.used > 0 then
         -- has data but total unknown (e.g. third-party chemical cells)
         local nums = fmt(d.used) .. " in use"
@@ -630,17 +622,17 @@ local function drawStoreRow(x, y, w, label, d, color, animKey, fallbackText)
 end
 
 local function drawStorageBlock(x, y, w)
-    writeAt(x, y, "STORAGE (AE2 bytes)", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," ".."STORAGE (AE2 bytes)",TH.accent,colors.brown)
     y = y + 1
-    y = drawStoreRow(x, y, w, "Items",    state.storage.item,     TH.item,   "item")
-    y = drawStoreRow(x, y, w, "Fluids",   state.storage.fluid,    TH.fluid,  "fluid")
+    y = drawStoreRow(x, y, w, "Items",    state.storage.item,     TH.item)
+    y = drawStoreRow(x, y, w, "Fluids",   state.storage.fluid,    TH.fluid)
     local chemFallback = state.chemTypes > 0 and (state.chemTypes .. " types") or nil
-    y = drawStoreRow(x, y, w, "Chem", state.storage.chemical, TH.chem, "chemical", chemFallback)
+    y = drawStoreRow(x, y, w, "Chem", state.storage.chemical, TH.chem, chemFallback)
     if CONFIG.showSource then
-        y = drawStoreRow(x, y, w, "Source", state.storage.source, TH.source, "source")
+        y = drawStoreRow(x, y, w, "Source", state.storage.source, TH.source)
     end
     if CONFIG.showSoul then
-        y = drawStoreRow(x, y, w, "Souls",  state.storage.soul,   TH.soul,   "soul")
+        y = drawStoreRow(x, y, w, "Souls",  state.storage.soul,   TH.soul)
     end
     return y
 end
@@ -707,7 +699,7 @@ local function drawThroughput(x, y, w)
 end
 
 local function drawMovers(x, y, w, rows)
-    writeAt(x, y, "TOP MOVERS", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," ".."TOP MOVERS",TH.accent,colors.brown)
     local shown = math.min(#state.movers, math.max(0, rows - 1))
     if shown == 0 then writeAt(x, y + 1, "(quiet)", TH.label, TH.bg) end
     for i = 1, shown do
@@ -724,7 +716,7 @@ local function drawMovers(x, y, w, rows)
 end
 
 local function drawTopItems(x, y, w, rows)
-    writeAt(x, y, "TOP ITEMS", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," ".."TOP ITEMS",TH.accent,colors.brown)
     if not state.itemDataOk then
         writeAt(x, y + 1, "getItems: " .. tostring(state.itemErr or "?"), TH.warn, TH.bg)
         return y + 2
@@ -757,31 +749,13 @@ local function drawTopItems(x, y, w, rows)
 end
 
 local function drawFooter(w, h, centerText)
-    fillRow(1, h - 1, w, TH.panel)
-    fillRow(1, h, w, TH.panel)
-
-    local tpsColor = state.tps >= 19 and TH.good
-                  or (state.tps >= 15 and TH.okay or TH.bad)
-    local tpsStr = string.format("Est TPS %.1f", state.tps)
-    writeAt(2, h - 1, tpsStr, tpsColor, TH.panel)
-    writeAt(2 + #tpsStr + 1, h - 1,
-        string.format("~%dms", math.floor(state.mspt + 0.5)), TH.value, TH.panel)
-    local right = textutils.formatTime(os.time(), false)
-    if state.players ~= nil then right = state.players .. "p " .. right end
-    writeAt(w - #right, h - 1, right, TH.value, TH.panel)
-    center(h - 1, "Day " .. os.day(), TH.value, TH.panel, w)
-
-    local up = math.floor((os.epoch("utc") - state.startEpoch) / 1000)
-    local uptime = string.format("%02d:%02d:%02d",
-        math.floor(up / 3600), math.floor(up / 60) % 60, up % 60)
-    writeAt(2, h, "GRID ONLINE", TH.good, TH.panel)
-    center(h, centerText or (state.itemTypes .. " item types"), TH.value, TH.panel, w)
-    writeAt(w - #uptime, h, uptime, TH.value, TH.panel)
+    local stats=(" Grid online | %s | Est. TPS %.1f"):format(centerText or
+        (state.itemTypes.." item types"),state.tps)
+    UI.band(monitor,h-1,stats,TH.good,TH.panel)
 end
-
 --============================== screens =====================================
 local function drawPrimary(w, h)
-    clearScreen(); drawTitle(w, "IGS | AE2 RESOURCE MONITOR")
+    clearScreen(); drawTitle(w, "Storage / AE2")
     local y = 3
     if w >= CONFIG.twoColMinWidth then
         local colW = math.floor(w / 2) - 2
@@ -812,7 +786,7 @@ local function drawCombinedList(x, y, w, rows)
     local list = state.combined
     local typeColors = { item = TH.item, fluid = TH.fluid, chem = TH.chem }
     local typeTags   = { item = "I",     fluid = "F",      chem  = "C"    }
-    writeAt(x, y, "TOP RESOURCES (" .. #list .. ")", TH.accent, TH.bg)
+    UI.strip(monitor,x,y,w," Top resources ("..#list..")",TH.accent,colors.brown)
     if #list == 0 then
         writeAt(x, y + 1, "(no data yet)", TH.label, TH.bg); return y + 2
     end
@@ -847,7 +821,7 @@ local function drawCombinedList(x, y, w, rows)
 end
 
 local function drawSecondary(w, h)
-    clearScreen(); drawTitle(w, "IGS | CRAFTING & ACTIVITY")
+    clearScreen(); drawTitle(w, "AE2 / Activity")
     local y = 3
     local avail = (h - 2) - y
     y = drawCraftJobs(2, y, w - 2, math.floor(avail * 0.40)) + 1
@@ -902,36 +876,83 @@ end
 
 local activity=false
 local primaryHits={}
+local offset=0
+local primaryName=not onTerminal and peripheral.getName(primaryMon) or nil
+local secondaryName=secondaryMon and peripheral.getName(secondaryMon)
+local restorePrimary=UI.applyPalette(primaryMon)
+local restoreSecondary=secondaryMon and UI.applyPalette(secondaryMon)
+
+local function compactRows()
+    if state.status~="online" then return {{state.err or "Waiting for first scan",colors.orange}} end
+    if activity then
+        local rows={UI.heading("Crafting"),UI.row("Jobs",state.craftActive)}
+        for _,job in ipairs(state.craftJobs) do rows[#rows+1]=UI.row(job.name,job.quantity) end
+        rows[#rows+1]=UI.heading("Top resources")
+        for i=1,math.min(#state.combined,40) do
+            local resource=state.combined[i]
+            local amount=resource.infinite and "INF" or UI.value(resource.amount)
+            rows[#rows+1]=UI.row(resource.name,amount..(resource.kind=="item" and "" or " mB"))
+        end
+        if #state.combined==0 then rows[#rows+1]={"No resource sample",colors.lightGray} end
+        return rows
+    end
+    local item,fluid,chemical=state.storage.item,state.storage.fluid,state.storage.chemical
+    return {
+        UI.heading("Network power"),
+        UI.gauge("Energy buffer (AE)",state.energy,state.maxEnergy),
+        UI.row("Drain (AE/t)",state.usage),
+        UI.row("Input (AE/t)",state.inject),
+        UI.heading("Storage"),
+        UI.gauge("Item storage",item.used,item.ok and item.total),
+        UI.gauge("Fluid storage",fluid.used,fluid.ok and fluid.total),
+        UI.gauge("Chemical storage",chemical.used,chemical.ok and chemical.total),
+        UI.row("Item types",state.itemDataOk and state.itemTypes or nil),
+        UI.row("Crafting jobs",state.craftActive),
+    }
+end
+
 local function renderLoop()
     while true do
-        anim.frame = anim.frame + 1
-        renderOne(primaryMon,activity)
+        anim.frame=anim.frame+1
         local w,h=primaryMon.getSize()
-        primaryHits={}
-        if h>=4 and w>=16 then
-            local a=math.floor(w/3);local b=math.floor(w*2/3)
-            UI.button(primaryMon,primaryHits,1,h,a,activity and "POWER" or "ACTIVITY","view")
-            UI.button(primaryMon,primaryHits,a+1,h,b-a,"RATE "..CONFIG.pollInterval.."s","rate")
-            UI.button(primaryMon,primaryHits,b+1,h,w-b,"EXIT","exit")
+        local buttons={{activity and "POWER" or "ACTIVITY","view"},{"RATE "..CONFIG.pollInterval.."s","rate"},{"EXIT","exit"}}
+        if w<CONFIG.twoColMinWidth or h<22 then
+            table.insert(buttons,1,{">","next"})
+            table.insert(buttons,1,{"<","prev"})
+            local status=state.status=="online" and "Grid online" or "Waiting for data"
+            offset,primaryHits=UI.page(primaryMon,activity and "AE2 / Activity" or "Storage / AE2",compactRows(),offset,status,buttons)
+        else
+            renderOne(primaryMon,activity)
+            primaryHits={}
+            UI.footer(primaryMon,primaryHits,buttons)
         end
         if secondaryMon then renderOne(secondaryMon,true) end
         sleep(1 / CONFIG.frameRate)
     end
 end
+
 local function inputLoop()
     while true do
         local ev,a,b,c=os.pullEvent()
         local action
-        if ev=="monitor_touch" and a==peripheral.getName(primaryMon) then action=UI.hit(primaryHits,b,c)
+        if (ev=="monitor_touch" and a==primaryName) or (ev=="mouse_click" and onTerminal) then
+            action=UI.hit(primaryHits,b,c)
         elseif ev=="key" then
-            if a==keys.q then action="exit" elseif a==keys.tab then action="view" elseif a==keys.r then action="rate" end
-        elseif ev=="peripheral_detach" and (a==peripheral.getName(primaryMon) or secondaryMon and a==peripheral.getName(secondaryMon)) then return end
+            local shortcuts={[keys.q]="exit",[keys.tab]="view",[keys.r]="rate",[keys.up]="prev",[keys.down]="next"}
+            action=shortcuts[a]
+        elseif ev=="peripheral_detach" and (a==primaryName or a==secondaryName) then return end
         if action=="exit" then return
-        elseif action=="view" then activity=not activity
-        elseif action=="rate" then CONFIG.pollInterval=CONFIG.pollInterval==5 and 10 or CONFIG.pollInterval==10 and 20 or 5 end
+        elseif action=="view" then activity=not activity;offset=0
+        elseif action=="rate" then CONFIG.pollInterval=CONFIG.pollInterval==5 and 10 or CONFIG.pollInterval==10 and 20 or 5
+        elseif action=="prev" or action=="next" then
+            local _,h=primaryMon.getSize()
+            offset=math.max(0,offset+(action=="prev" and -1 or 1)*math.max(1,h-3))
+        end
     end
 end
 local ok,err=pcall(function() parallel.waitForAny(dataLoop,renderLoop,tpsLoop,inputLoop) end)
 pcall(function() UI.clear(primaryMon);primaryMon.setCursorPos(1,1) end)
-if secondaryMon then pcall(function() UI.clear(secondaryMon) end) end
+if secondaryMon then pcall(UI.clear,secondaryMon) end
+restorePrimary()
+if restoreSecondary then restoreSecondary() end
 if not ok then printError(err) end

@@ -19,27 +19,51 @@ for id,count in pairs(targets) do
   keysList[#keysList+1]=id
 end
 table.sort(keysList)
-local function collect()
-  local rows={{"PREVIEW | crafting disabled",colors.orange}}
-  if P.call(bridge,"isOnline")==false or P.call(bridge,"isConnected")==false then return {{"Storage network offline",colors.red}} end
+local counts, problem
+local lowOnly=false
+local function scan()
+  counts={}
+  problem=nil
+  if P.call(bridge,"isOnline")==false or P.call(bridge,"isConnected")==false then
+    problem="Storage network offline";return
+  end
   local items=P.first(bridge,{"getItems","listItems"})
-  if type(items)~="table" then return {{"Bridge item query failed",colors.red}} end
-  local counts={}
-  for _,it in pairs(items) do
-    if type(it)=="table" and type(it.name)=="string" then
-      local count=tonumber(it.amount or it.count)
-      if count and count>=0 then counts[it.name]=(counts[it.name] or 0)+count end
+  if type(items)~="table" then problem="Bridge item query failed";return end
+  for _,item in pairs(items) do
+    if type(item)=="table" and type(item.name)=="string" then
+      local count=tonumber(item.amount or item.count)
+      if count and count>=0 and count<math.huge then counts[item.name]=(counts[item.name] or 0)+count end
     end
   end
+end
+
+local function view()
+  local rows={P.heading(bridge)}
+  if problem then rows[#rows+1]={problem,colors.red};return rows end
+  local lowCount=0
+  for _,id in ipairs(keysList) do
+    if (counts[id] or 0)<targets[id]*0.95 then lowCount=lowCount+1 end
+  end
+  rows[#rows+1]=P.metric("Below 95% of target",lowCount,lowCount>0 and colors.orange or colors.lime)
+  rows[#rows+1]=P.heading(lowOnly and "Low stock" or "All targets")
   for _,id in ipairs(keysList) do
     local have,want=counts[id] or 0,targets[id]
     local low=have<want*0.95
-    rows[#rows+1]={id,colors.cyan}
-    local row=P.gauge("Stock",have,want)
-    if want==0 then row={"Target disabled",colors.lightGray} end
-    row[1]=row[1]..(low and " | LOW" or " | OK");row[2]=low and colors.orange or colors.lime
-    rows[#rows+1]=row
+    if not lowOnly or low then
+      local row=want>0 and P.gauge(id,have,want) or P.row(id,"Disabled",colors.lightGray)
+      row.featured=false
+      if low then row[2]=colors.orange end
+      rows[#rows+1]=row
+    end
   end
+  if #rows==3 then rows[#rows+1]={lowOnly and "No low stock targets" or "No targets configured"} end
   return rows
 end
-P.loop("IGS | Stockpile",monitor,collect,30)
+
+P.loop("Stockpile",monitor,scan,30,{
+  status="Preview",
+  view=view,
+  toggle=function() lowOnly=not lowOnly end,
+  toggleLabel=function() return lowOnly and "ALL" or "LOW" end,
+  toggleActive=function() return lowOnly end,
+})

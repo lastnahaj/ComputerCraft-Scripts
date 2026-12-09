@@ -1149,27 +1149,6 @@ end
 
 --============================== monitor ======================================
 
-local function fit(text, width)
-    text = tostring(text or "")
-    if width <= 0 then return "" end
-    if #text <= width then return text end
-    if width <= 3 then return text:sub(1, width) end
-    return text:sub(1, width - 3) .. "..."
-end
-
-local function clearRow(mon, y, width, bg)
-    mon.setBackgroundColor(bg or DASH_COLORS.bg)
-    mon.setCursorPos(1, y)
-    mon.write(string.rep(" ", width))
-end
-
-local function writeAt(mon, x, y, text, fg, bg)
-    mon.setCursorPos(x, y)
-    mon.setTextColor(fg or DASH_COLORS.value)
-    mon.setBackgroundColor(bg or DASH_COLORS.bg)
-    mon.write(text)
-end
-
 local function kindColor(kind)
     if kind == "MISSING" or kind == "ERROR" or kind == "CONFIG_ERROR"
        or kind == "OUTPUT_FULL" or kind == "OUTPUT_BLOCKED" then
@@ -1181,46 +1160,62 @@ local function kindColor(kind)
     return DASH_COLORS.info
 end
 
+local display=monitor or term.current()
+local monitorName=monitor and peripheral.getName(monitor)
+
 local function monitorLoop()
-    local display=monitor or term.current()
     local offset,hits=0,{}
+    local showDetails=false
     local function draw()
-        local age=dashboard.lastUpdate>0 and math.max(0,math.floor(os.epoch("utc")/1000)-dashboard.lastUpdate) or 0
         local rows={
-            {"DRY RUN | "..dashboard.status,colors.orange},
-            {dashboard.message,colors.lightGray},
-            {"Requests: "..dashboard.requestCount.." | Planned: "..dashboard.moved.." | Craft plan: "..dashboard.crafted,colors.cyan},
-            {"Unresolved: "..#dashboard.unresolved,colors.white}
+            UI.heading("Last scan"),
+            UI.row("Status",dashboard.status),
+            UI.metric("Requests",dashboard.requestCount),
+            UI.metric("Planned deliveries",dashboard.moved),
+            UI.row("Craft plan",dashboard.crafted),
+            UI.metric("Unresolved",#dashboard.unresolved),
         }
+        if dashboard.message then rows[#rows+1]={dashboard.message,colors.lightGray} end
+        rows[#rows+1]=UI.heading("Exceptions")
         for _,entry in ipairs(dashboard.unresolved) do
             local kind=tostring(entry.kind or "MISSING")
-            rows[#rows+1]={"["..kind.."] x"..normalizeCount(entry.count).." "..tostring(entry.name or "?"),kindColor(kind)}
-            if entry.target then rows[#rows+1]={"  "..tostring(entry.target),colors.lightGray} end
+            rows[#rows+1]=UI.row(tostring(entry.name or "?"),kind.." x"..normalizeCount(entry.count),kindColor(kind))
+            if showDetails then
+                if entry.target then rows[#rows+1]={"Target: "..tostring(entry.target),colors.lightGray} end
+                if entry.detail then rows[#rows+1]={tostring(entry.detail),colors.lightGray} end
+            end
         end
-        if #dashboard.unresolved==0 then rows[#rows+1]={"No unresolved entries in last scan",colors.lime} end
-        offset,hits=UI.page(display,"Colony Preview",rows,offset,"DRY RUN "..age.."s ago")
-        local w,h=display.getSize()
-        if h>=5 and w>=16 then
-            hits={}
-            local labels={{"<","prev"},{">","next"},{"EXIT","exit"}}
-            for i,b in ipairs(labels) do local x=math.floor((i-1)*w/3)+1
-                UI.button(display,hits,x,h,math.floor(i*w/3)+1-x,b[1],b[2]) end
+        if #dashboard.unresolved==0 and dashboard.lastUpdate>0 then
+            rows[#rows+1]={"No unresolved requests",colors.lime}
         end
+        local buttons={{"<","prev"},{">","next"},{showDetails and "SUMMARY" or "DETAIL","detail"},{"EXIT","exit"}}
+        offset,hits=UI.page(display,"Colony",rows,offset,"Dry run",buttons)
     end
+    local lastUpdate=dashboard.lastUpdate
     local timer=os.startTimer(1)
+    draw()
     while true do
-        draw()
         local ev,a,b,c=os.pullEvent()
         local action
-        if ev=="timer" and a==timer then timer=os.startTimer(1)
-        elseif ev=="monitor_touch" and monitor and a==peripheral.getName(monitor) or ev=="mouse_click" and not monitor then action=UI.hit(hits,b,c)
-        elseif ev=="key" then if a==keys.q then action="exit" elseif a==keys.up then action="prev" elseif a==keys.down then action="next" end
-        elseif ev=="peripheral_detach" and monitor and a==peripheral.getName(monitor) then os.cancelTimer(timer);return end
+        if ev=="timer" and a==timer then
+            timer=os.startTimer(1)
+            if dashboard.lastUpdate~=lastUpdate then lastUpdate=dashboard.lastUpdate;draw() end
+        elseif (ev=="monitor_touch" and a==monitorName) or (ev=="mouse_click" and not monitor) then
+            action=UI.hit(hits,b,c)
+        elseif ev=="key" then
+            local shortcuts={[keys.q]="exit",[keys.up]="prev",[keys.down]="next",[keys.tab]="detail"}
+            action=shortcuts[a]
+        elseif ev=="peripheral_detach" and a==monitorName then os.cancelTimer(timer);return
+        elseif (ev=="monitor_resize" and a==monitorName) or (ev=="term_resize" and not monitor) then draw()
+        end
         if action=="exit" then os.cancelTimer(timer);return
-        elseif action=="prev" or action=="next" then local _,h=display.getSize();offset=math.max(0,offset+(action=="prev" and -1 or 1)*math.max(1,h-3)) end
+        elseif action=="prev" or action=="next" then
+            local _,h=display.getSize()
+            offset=math.max(0,offset+(action=="prev" and -1 or 1)*math.max(1,h-3))
+        elseif action=="detail" then showDetails=not showDetails end
+        if action then draw() end
     end
 end
-
 --============================== cycle ========================================
 
 local function bridgeReady()
@@ -1570,6 +1565,8 @@ local function cycleLoop()
     end
 end
 
+local restore=UI.applyPalette(display)
 local ok,err=pcall(function() parallel.waitForAny(cycleLoop,monitorLoop) end)
-if monitor then pcall(function() UI.clear(monitor) end) end
+pcall(UI.clear,display)
+restore()
 if not ok then printError(err) end
