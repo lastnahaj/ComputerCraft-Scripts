@@ -382,7 +382,7 @@ local function pollOnce()
     else
         up = (type(energy) == "number") or (type(maxE) == "number") or itemStore.ok
     end
-    if not up then prevSnap,prevTime=nil,nil; state.status, state.err = "offline", "system offline / no power"; return end
+    if connected==false or not up then prevSnap,prevTime=nil,nil; state.status, state.err = "offline", "system offline / no power"; return end
 
     -- energy
     state.energy    = tonumber(energy) or 0
@@ -479,6 +479,7 @@ local function pollOnce()
     local items, listErr = tryList(api.listItems)
     state.itemDataOk = (items ~= nil)
     state.itemErr = listErr
+    if not items then prevSnap,prevTime=nil,nil end
     if items then
         local snap = {}; nameMap = {}
         for _, it in ipairs(items) do

@@ -18,6 +18,7 @@ local function collect()
     for _,n in ipairs(devices) do
       rows[#rows+1]={title.." | "..n,colors.cyan}
       for _,f in ipairs(fields) do add(f[1],first(n,f[2])) end
+      rows[#rows+1]=P.gauge("Buffer",first(n,{"getEnergyStored"}),first(n,{"getEnergyCapacity","getEnergyStoredMax"}))
       rows[#rows+1]={""}
     end
   end

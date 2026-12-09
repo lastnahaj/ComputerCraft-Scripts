@@ -44,11 +44,39 @@ local function ask(label)
 end
 local function choose(label,candidates)
   table.sort(candidates)
-  print(label)
-  for i,n in ipairs(candidates) do print(i..": "..n) end
-  local answer=ask("Number or name (blank cancels): ")
-  if answer=="" then return nil end
-  return candidates[tonumber(answer) or 0] or answer
+  if #candidates==0 then printError("No compatible peripherals found");sleep(2);return nil end
+  local idx,off=1,0
+  while true do
+    local w,h=s.getSize()
+    if w<16 or h<5 then
+      print(label)
+      for i,n in ipairs(candidates) do print(i..": "..n) end
+      local answer=ask("Number (blank cancels): ")
+      return candidates[tonumber(answer) or 0]
+    end
+    P.clear(s);P.band(s,1,label,colors.white,colors.blue)
+    local hits={};local visible=h-3
+    off=math.max(0,math.min(off,math.max(0,#candidates-visible)))
+    P.line(s,2,"Tap a device to select",colors.cyan)
+    for i=1,visible do
+      local n=off+i
+      if candidates[n] then P.button(s,hits,1,i+2,w,candidates[n],n,n==idx) end
+    end
+    local labels={{"<","prev"},{">","next"},{"SELECT","select"},{"BACK","back"}}
+    for i,b in ipairs(labels) do local x=math.floor((i-1)*w/4)+1
+      P.button(s,hits,x,h,math.floor(i*w/4)+1-x,b[1],b[2]) end
+    local ev,a,b,d=os.pullEvent();local action
+    if ev=="monitor_touch" and a==name or ev=="mouse_click" and not name then action=P.hit(hits,b,d)
+    elseif ev=="key" then
+      if a==keys.q then action="back" elseif a==keys.enter then action="select"
+      elseif a==keys.up or a==keys.down then idx=math.max(1,math.min(#candidates,idx+(a==keys.up and -1 or 1)))
+        off=math.max(0,math.min(idx-1,math.max(off,idx-visible))) end
+    elseif ev=="peripheral_detach" and a==name then return nil end
+    if type(action)=="number" then return candidates[action]
+    elseif action=="select" then return candidates[idx]
+    elseif action=="back" then return nil
+    elseif action=="prev" or action=="next" then off=math.max(0,math.min(math.max(0,#candidates-visible),off+(action=="prev" and -1 or 1)*visible));idx=off+1 end
+  end
 end
 local function launch(index)
   local app=apps[index];local av={}
@@ -61,9 +89,13 @@ local function launch(index)
     for _,n in ipairs(peripheral.getNames()) do local m=P.methods(n);if m.getItems or m.listItems then bs[#bs+1]=n end end
     local bridge=choose("Storage bridge:",bs);if not bridge then return end
     if app[3]=="stock" then
+      if name then P.band(s,2,"Enter target path on computer",colors.white,colors.gray) end
       local target=ask("Target JSON path (blank = example): ")
       av={bridge,target~="" and target or fs.combine(root,"stockpile/targets.example.json"),mon}
-    else av={bridge,mon,ask("Search (blank = all): ")} end
+    else
+      if name then P.band(s,2,"Enter search on computer",colors.white,colors.gray) end
+      av={bridge,mon,ask("Search (blank = all): ")}
+    end
   elseif app[3]=="inventory" then
     local inv=choose("Select exposed inventory:",P.find({"list"}));if not inv then return end
     av={inv,mon}

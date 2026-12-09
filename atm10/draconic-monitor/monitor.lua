@@ -10,8 +10,7 @@ local function collect()
   local rows={{"READ ONLY | not a safety controller",colors.orange}}
   local function add(label,v) rows[#rows+1]={label..": "..P.value(v)} end
   local function ratio(label,x,y)
-    local v=type(x)=="number" and type(y)=="number" and y>0 and (("%.1f%%"):format(x/y*100)) or nil
-    add(label,v)
+    rows[#rows+1]=P.gauge(label,x,y)
   end
   local names=P.find({"getReactorInfo"})
   if #names==0 then rows[#rows+1]={"No reactor peripheral found",colors.orange} end

@@ -1,0 +1,13 @@
+# IGS Control Suite changelog
+
+## 0.2.0-dev | Touchscreen update
+
+- Common color theme, clipped text, adaptive page sizing, hitboxes, page navigation, manual refresh, session polling-rate control, capacity gauges, and keyboard/mouse fallback.
+- Interactive launcher and peripheral selection. Search text and custom target-file paths still require the computer keyboard.
+- Control Center: selectable tab buttons, device buttons, scroll, refresh, rate and exit.
+- AE2 upstream dashboard: primary display activity/power toggle, polling-rate button, explicit monitor selection, disconnect/reset handling and clipped text. Dual displays remain available when not selecting a monitor explicitly.
+- MineColonies upstream exporter: modern pageable preview, touchscreen exit, isolated diagnostic directory. Dry-run enforced.
+- Dedicated generic power, Powah and Mekanism read-only dashboards; searchable ME/RS browser.
+- ER2, Draconic, stockpile and inventory screens use common touch navigation.
+- Installer pins the module revision and stages all downloads before replacement. No startup changes.
+- Exact mod builds and in-game performance remain unverified. Reactor control, live item transfers, Zonk dependency integration, SCADA integration and third-party apiary automation are not released.

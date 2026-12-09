@@ -35,7 +35,10 @@ local function collect()
     local have,want=counts[id] or 0,targets[id]
     local low=have<want*0.95
     rows[#rows+1]={id,colors.cyan}
-    rows[#rows+1]={P.value(have).." / "..P.value(want)..(low and " | LOW" or " | OK"),low and colors.orange or colors.lime}
+    local row=P.gauge("Stock",have,want)
+    if want==0 then row={"Target disabled",colors.lightGray} end
+    row[1]=row[1]..(low and " | LOW" or " | OK");row[2]=low and colors.orange or colors.lime
+    rows[#rows+1]=row
   end
   return rows
 end
