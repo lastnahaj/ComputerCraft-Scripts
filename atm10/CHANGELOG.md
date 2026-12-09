@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Browse launcher categories and save favorites per computer.
 - Show module availability and connected peripheral counts in the launcher.
 - Add IGS Diagnostics for inspecting peripheral types and methods.
 - Share the Midnight palette across the launcher and panel-based dashboards.

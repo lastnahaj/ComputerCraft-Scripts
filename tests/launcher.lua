@@ -3,7 +3,7 @@ local colorsByName = {"white","orange","magenta","lightBlue","yellow","lime","pi
   "lightGray","cyan","purple","blue","brown","green","red","black"}
 colors = {}
 for index, name in ipairs(colorsByName) do colors[name] = 2^(index-1) end
-keys = {q=1, enter=2, up=3, down=4}
+keys = {q=1, enter=2, up=3, down=4, tab=5, f=6}
 local device = {}
 peripheral = {
   getNames=function() return {"display"} end,
@@ -11,11 +11,41 @@ peripheral = {
   getMethods=function() return {} end,
   hasType=function(name, kind) return name == "display" and kind == "monitor" end,
   wrap=function() return device end,
+  isPresent=function(name) return name=="display" end,
+}
+local files, payloads, failPromotion = {}, {}, false
+local settingsPath = "/igs-control-data/launcher.json"
+local function copy(data)
+  local favorites = {}
+  for id, marked in pairs(data.favorites) do favorites[id] = marked end
+  return {version=data.version,favorites=favorites}
+end
+textutils = {
+  serializeJSON=function(data)
+    payloads[#payloads+1]=copy(data)
+    return #payloads
+  end,
+  unserializeJSON=function(id) return copy(payloads[id]) end,
 }
 fs = {
+  delete=function(path) files[path]=nil end,
+  makeDir=function() end,
+  move=function(from,to)
+    assert(files[from] and not files[to])
+    if failPromotion and to==settingsPath then error("Mock write failure") end
+    files[to], files[from] = files[from], nil
+  end,
+  open=function(path,mode)
+    return {
+      close=function() end,
+      readAll=function() return files[path] end,
+      write=function(data) assert(mode=="w"); files[path]=data end,
+    }
+  end,
   combine=function(a,b) return a.."/"..b end,
   getDir=function(path) return path:match("^(.+)/") end,
   exists=function(path)
+    if files[path] then return true end
     local file = io.open(path, "r")
     if not file then return false end
     file:close()
@@ -23,7 +53,8 @@ fs = {
   end,
   isDir=function() return false end,
 }
-local width, height, launches, displayText
+local width, height, launches, displayText, errors
+printError=function(message) errors[#errors+1]=message end
 device.getSize=function() return width, height end
 device.isColor=function() return false end
 device.setTextColor=function() end
@@ -40,7 +71,7 @@ shell = {
   run=function(...) launches[#launches+1]={...};return true end,
 }
 local function run(events, monitor)
-  launches, displayText = {}, ""
+  launches, displayText, errors = {}, "", {}
   local consumed=0
   os.pullEvent=function()
     consumed=consumed+1
@@ -64,5 +95,37 @@ assert(displayText:find("Connect a matching energy peripheral",1,true))
 width,height=24,8
 run({{"key",keys.down},{"key",keys.enter},{"key",keys.q}})
 assert(#launches==1 and launches[1][1]=="atm10/diagnostics.lua" and launches[1][2]==nil)
+-- Mark Diagnostics by touch, then relaunch and open it from Favorites.
+run({{"monitor_touch","display",24,4},{"monitor_touch","display",24,8}}, "display")
+assert(#launches==0 and files[settingsPath])
+run({{"key",keys.tab},{"key",keys.enter},{"key",keys.q}})
+assert(#launches==1 and launches[1][1]=="atm10/diagnostics.lua")
+assert(displayText:find("Favorites",1,true))
+
+-- Removing the only favorite leaves an empty view across restarts.
+run({{"key",keys.tab},{"key",keys.f},{"key",keys.enter},{"key",keys.q}})
+assert(#launches==0 and displayText:find("No favorites",1,true))
+run({{"key",keys.tab},{"key",keys.enter},{"key",keys.q}})
+assert(#launches==0 and displayText:find("No favorites",1,true))
+
+-- System Tools and Energy can each be selected independently.
+run({{"key",keys.tab},{"key",keys.tab},{"key",keys.enter},{"key",keys.tab},{"key",keys.enter},{"key",keys.q}})
+assert(#launches==1 and launches[1][1]=="atm10/control-center.lua")
+assert(displayText:find("Energy",1,true))
+
+-- A failed update leaves the prior preference readable and recoverable.
+run({{"key",keys.down},{"key",keys.f},{"key",keys.q}})
+failPromotion=true
+run({{"key",keys.tab},{"key",keys.f},{"key",keys.q}})
+assert(#errors==1 and not files[settingsPath] and files[settingsPath..".previous"])
+failPromotion=false
+run({{"key",keys.tab},{"key",keys.enter},{"key",keys.q}})
+assert(#launches==1 and launches[1][1]=="atm10/diagnostics.lua")
+
+-- An older launcher leaves a future settings version intact.
+files[settingsPath]=textutils.serializeJSON({version=2,favorites={}})
+local future=files[settingsPath]
+run({{"key",keys.f},{"key",keys.q}})
+assert(#errors==1 and files[settingsPath]==future)
 os.pullEvent=realPull
-print("Launcher touch, keyboard, resize, and availability checks passed")
+print("Launcher navigation, availability, and preference recovery checks passed")

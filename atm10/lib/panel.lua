@@ -109,6 +109,15 @@ function M.menuRow(s,hits,x,y,w,label,action,selected)
   M.put(s,x,y,row..string.rep(" ",w-#row),plain and colors.white or fg,bg)
   hits[#hits+1]={x=x,y=y,w=w,action=action}
 end
+function M.footer(s,hits,buttons)
+  local w,h=s.getSize()
+  for i,button in ipairs(buttons) do
+    local start=math.floor((i-1)*w/#buttons)+1
+    local finish=math.floor(i*w/#buttons)
+    M.button(s,hits,start,h,finish-start+1,button[1],button[2])
+  end
+end
+
 function M.hit(hits,x,y)
   for _,b in ipairs(hits) do if y==b.y and x>=b.x and x<b.x+b.w then return b.action end end
 end
@@ -145,12 +154,8 @@ function M.page(s,title,rows,offset,status)
       else M.put(s,1,y,text,r[2]) end
     end
   end
-  local hits={};local labels={{"<","prev"},{">","next"},{"REF","refresh"},{"RATE","rate"},{"EXIT","exit"}}
-  for i,b in ipairs(labels) do
-    local x=math.floor((i-1)*w/#labels)+1
-    local nx=math.floor(i*w/#labels)+1
-    M.button(s,hits,x,h,nx-x,b[1],b[2])
-  end
+  local hits={}
+  M.footer(s,hits,{{"<","prev"},{">","next"},{"REF","refresh"},{"RATE","rate"},{"EXIT","exit"}})
   return offset,hits
 end
 function M.loop(title,monitor,collect,interval,opts)
