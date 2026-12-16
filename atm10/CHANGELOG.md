@@ -1,5 +1,14 @@
 # IGS Control Suite changelog
 
+## 0.4.0
+
+- Add read-only Digital Miner, AP Flow Meters and Site Sensors.
+- Add Coverage survey and a Services readiness view for supervised Alerts, History, Restock, Orb and Colony.
+- Show actual worker sample age and separate running, fault, stale, stopped and wrong-binding states. A viewer already following a worker does not start standalone automation when that worker stops.
+- Add Media Room for DFPWM audio and IGSV1 low-resolution video, with curated HTTPS or offline files; a configured speaker list never falls back to the whole wired network. Movies can play without audio.
+- Keep prior launch paths, configuration filenames, preview defaults, upstream license notices and the old beta tag intact.
+- Expand installer file coverage, touch and worker regression tests, exact-release verification and module documentation. Writable integrations remain experimental and opt-in.
+
 ## 0.3.0 Beta 1
 
 - Add optional startup services and a persistent Factory Alerts log.

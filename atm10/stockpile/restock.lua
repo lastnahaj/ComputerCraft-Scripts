@@ -83,14 +83,15 @@ end
 
 local function collect()
   local settings,err=config.read(path)
-  if not settings then return {UI.heading("Restocking setup"),{err,colors.orange}} end
+  if not settings then return {UI.heading("Restocking setup"),{err,colors.orange}},err end
   local ids,problem=targets(settings)
-  if not ids then return {{problem,colors.orange}} end
+  if not ids then return {{problem,colors.orange}},problem end
   if settings.batch~=nil and (not config.amount(settings.batch) or settings.batch<1 or settings.batch>1024) then
-    return {{"Batch size must be a whole number from 1 to 1024",colors.orange}}
+    local detail="Batch size must be a whole number from 1 to 1024"
+    return {{detail,colors.orange}},detail
   end
   local counts,scanError=storage.snapshot(UI,bridge)
-  if not counts then return {{scanError,colors.orange}} end
+  if not counts then return {{scanError,colors.orange}},scanError end
   local state=manage(ids,settings,counts,os.epoch("utc"))
   local rows={UI.heading(bridge),UI.row("Restocking",state)}
   for _,id in ipairs(ids) do
@@ -101,4 +102,4 @@ local function collect()
   return rows
 end
 
-UI.loop("Stockpile Restock",monitor,collect,30,{status="Stock targets",service="restock"})
+UI.loop("Stockpile Restock",monitor,collect,30,{status="Stock targets",service="restock",binding=bridge,serviceConfig=path})

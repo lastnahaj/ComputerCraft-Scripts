@@ -1,4 +1,4 @@
-local R = {version = "0.3.0-beta.1"}
+local R = {version = "0.4.0"}
 
 local function hasType(device, ...)
   for _, kind in ipairs({...}) do
@@ -34,6 +34,19 @@ function R.power(device, profile)
     or R.energyMeter(device) or (m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy))
 end
 
+-- Match the peripheral type, not the modem name. Never probe by calling a machine.
+function R.worksite(device)
+  local t, m = device.types, device.methods
+  if t.digitalMiner and m.getState and m.getToMine and m.isRunning then return "miner", "miner" end
+  if m.getTransferRate then
+    if t.fluid_detector then return "flow", "fluid" end
+    if t.gas_detector then return "flow", "chemical" end
+    if t.energy_detector then return "flow", "energy" end
+  end
+  if t.block_reader and m.getBlockState then return "sensors", "block" end
+  if t.environment_detector and m.getDimension and m.getBiome then return "sensors", "environment" end
+end
+
 function R.createDevice(device)
   local m=device.methods
   if m.getStationName and m.isTrainPresent then return "station" end
@@ -50,6 +63,15 @@ end
 
 local inventory = requirement("Connect an exposed inventory", function(d) return d.methods.list end)
 local bridge = requirement("Connect a bridge with getItems or listItems", storage)
+
+-- Worker paths and configuration are shared by the supervisor and readiness panel.
+R.services = {
+  {"alerts","alerts.lua","/igs-control-data/alerts.json"},
+  {"history","history.lua","/igs-control-data/history.json"},
+  {"restock","stockpile/restock.lua","/igs-control-data/restock.json"},
+  {"orb","orb-automation.lua","/igs-control-data/orb.json"},
+  {"colony","colony-exporter/exporter.lua","/igs-control-data/colony.json"},
+}
 
 R.apps = {
   {id="center", name="IGS Control Center", category="System Tools", path="control-center.lua"},
@@ -85,11 +107,19 @@ R.apps = {
   {id="restock", name="IGS Stockpile Restock", category="Automation", path="stockpile/restock.lua", mode="restock", requirements={bridge}},
   {id="fluids", name="IGS Fluid Inventory", category="Storage", path="fluids.lua"},
   {id="alerts", name="IGS Factory Alerts", category="System Tools", path="alerts.lua"},
+  {id="coverage", name="IGS Coverage", category="System Tools", path="coverage.lua"},
+  {id="miner", name="IGS Digital Miner", category="Resource Production", path="worksite.lua", mode="worksite",
+    requirements={requirement("Connect a Mekanism Digital Miner", function(d) return R.worksite(d)=="miner" end)}},
+  {id="flow", name="IGS Flow Meters", category="Resource Production", path="worksite.lua", mode="worksite",
+    requirements={requirement("Connect an AP Fluid, Gas or Energy Detector", function(d) return R.worksite(d)=="flow" end)}},
+  {id="sensors", name="IGS Site Sensors", category="System Tools", path="worksite.lua", mode="worksite",
+    requirements={requirement("Connect a Block Reader or Environment Detector", function(d) return R.worksite(d)=="sensors" end)}},
   {id="create", name="IGS Create", category="Resource Production", path="create-monitor.lua",
     requirements={requirement("Connect a Create station or gauge", R.createDevice)}},
   {id="orbAutomation", name="IGS Powah Orb Automation", category="Automation", path="orb-automation.lua"},
   {id="history", name="IGS Factory History", category="Energy", path="history.lua"},
   {id="fleet", name="IGS Turtle Fleet", category="System Tools", path="fleet/monitor.lua"},
+  {id="media", name="IGS Media Room", category="Media", path="media.lua"},
 }
 
 function R.scan()

@@ -1,5 +1,34 @@
-# ATM10 module directory
+# IGS Control Suite | ATM10 0.4.0
 
-See the [suite README](../README.md) for installation, [upstream audit](UPSTREAM-AUDIT.md) for source attribution and compatibility limits, and [launcher](launcher.lua) for supported applications.
+Copyright © 2026 Infinite Gaming Servers. Project by LastNahaj. Original code and adapted modules retain their individual attribution and license notices; see [UPSTREAM-AUDIT.md](UPSTREAM-AUDIT.md).
 
-The [factory setup guide](../docs/factory.md) explains how to configure optional automation. Orb automation, restocking, and Colony deliveries start in preview. Validate live transfers in a test world before using them on a server.
+IGS Control Suite is 27 in-game applications and views for monitoring and operating an ATM10 facility from an advanced computer or touch display. It is Lua for the existing CC:Tweaked computers, not a new Minecraft mod. Use Diagnostics for plugged-in devices; use Coverage to see advertised machine support and the Services readiness view.
+
+## Target
+
+- All the Mods 10 **8.7**, Minecraft **1.21.1**, NeoForge **21.1.268**.
+- Tested against the official **CC:Tweaked 1.113.1** and **1.120.2** DFPWM decoders with mocked display, speakers and HTTP. The server archive contains both entries; run just the server's verified supported build, not both. Whole ATM10 worlds, physical audio, and IGS production wiring are not verified by the decoder tests.
+- Advanced Peripherals **0.8.2a** is required only for views depending on its exposed devices (ME/RS bridges, Colony Integrator, Flow Meters or Site Sensors, and optional chat notification). Mekanism, Powah, Create and reactor integrations require their respective pack mods and connected peripherals. See [coverage](../docs/coverage.md).
+- Real CraftOS-PC **2.8.3** testing checks file operations, setup, service startup/stop, configuration isolation, installation and rollback. This is an emulator, not Minecraft.
+
+## Start and operate
+
+On a standalone CraftOS terminal or on an advanced computer hosting an advanced monitor:
+
+~~~text
+igs-control/launcher.lua
+igs-control/launcher.lua top
+igs-control/coverage.lua top
+igs-control/media.lua top
+igs-control/services.lua status
+~~~
+
+Replace `top` with the exact listed name of a wired monitor if applicable. A wireless modem is not a wired bridge to remote machine peripherals. Some modules require a peripheral name or configuration; see [every app and direct command](../docs/module-reference.md), [wiring and service readiness](../docs/coverage.md), [media inputs](../docs/media.md) and [optional factory services](../docs/factory.md). These linked companion docs form part of the GitHub release ZIP; the in-game installer copies only `atm10/` files.
+
+The installer avoids editing startup, persistent configuration or machines. The optional `setup.lua boot` explicitly adds a separate startup entry. Restock, Orb and Colony are **opt-in experimental automation** and must remain in preview until tested with your actual wiring and permissions. Use one supervisor or standalone process per writable device, not both; do not share writable devices across computers. Apps do not provide a Minecraft permission system. Control access via CC:Tweaked computers, their network and server permissions. SCADA is an annunciator, not a reactor interlock.
+
+## Update and rollback
+
+Exit running apps on the computer and run `igs-control/services.lua stop` if a supervisor is running. Back up `/igs-control-data` and startup before updating. The new installer stages all runtime files before replacing `/igs-control`, keeps the prior application folder at `/igs-control.backup`, and does not migrate or delete settings. If an old backup already exists, preserve it under a different name before the next upgrade. If a new app fails, stop background services and run the downloaded installer with `rollback`. It restores the previous app folder and preserves the displaced folder; it does not undo world changes, automation actions or any manual configuration edits. Never use an old beta installer to look for v0.4.0 media or coverage.
+
+To reproduce tests and verify limits, read the repository [validation guide](../docs/validation.md). No production deployment or runtime world changes are part of the distribution.

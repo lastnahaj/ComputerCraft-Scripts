@@ -47,23 +47,24 @@ end
 
 local function collect()
   local settings,err=config.read(path)
-  if not settings then return {UI.heading("History setup"),{err,colors.orange}} end
+  if not settings then return {UI.heading("History setup"),{err,colors.orange}},err end
   if type(settings.channels)~="table" or #settings.channels<1 or #settings.channels>12 then
-    return {{"Configure 1 to 12 channels",colors.orange}}
+    return {{"Configure 1 to 12 channels",colors.orange}},"Configure 1 to 12 channels"
   end
   local ids={}
   for _,channel in ipairs(settings.channels) do
     if type(channel)~="table" or type(channel.id)~="string" or not channel.id:match("^[%w_-]+$") or ids[channel.id]
         or type(channel.peripheral)~="string" or channel.peripheral==""
         or (channel.kind~="energy" and channel.kind~="transfer" and channel.kind~="item")
-        or (channel.kind=="item" and not config.item(channel.item)) then return {{"Invalid history channel",colors.orange}} end
+        or (channel.kind=="item" and not config.item(channel.item)) then return {{"Invalid history channel",colors.orange}},"Invalid history channel" end
     ids[channel.id]=true
   end
   local now=os.epoch("utc")
   local state,stateError=store.read(statePath)
-  if not state then return {{stateError,colors.orange}} end
+  if not state then return {{stateError,colors.orange}},stateError end
   local rows,updated={},{}
   local shouldSample=now>=nextSample
+  local anyReading=false
   if shouldSample then nextSample=now+30000 end
   for _,channel in ipairs(settings.channels) do
     local id=channel.id
@@ -79,13 +80,16 @@ local function collect()
     local reading
     if shouldSample then
       reading=sample(channel)
-      if finite(reading) and reading>=0 then points[#points+1]={time=now,value=reading} end
+      if finite(reading) and reading>=0 then
+        points[#points+1]={time=now,value=reading}
+        anyReading=true
+      end
     end
     while #points>120 do table.remove(points,1) end
     saved.samples=points
     updated[id]=saved
     rows[#rows+1]=UI.heading(id)
-    if shouldSample and not finite(reading) then rows[#rows+1]={"Current sample unavailable",colors.orange} end
+    if shouldSample and (not finite(reading) or reading<0) then rows[#rows+1]={"Current sample unavailable",colors.orange} end
     if #points>0 then
       local latest=points[#points]
       local unit=channel.kind=="transfer" and " FE/t" or channel.kind=="energy" and " native" or " items"
@@ -102,7 +106,7 @@ local function collect()
     else rows[#rows+1]={"Waiting for a valid sample",colors.lightGray} end
   end
   if shouldSample then store.write(statePath,updated) end
-  return rows
+  return rows,shouldSample and not anyReading and "All trend channels unavailable" or nil
 end
 
-UI.loop("Factory History",monitor,collect,30,{status="Saved trends",service="history"})
+UI.loop("Factory History",monitor,collect,30,{status="Saved trends",service="history",serviceConfig=path})

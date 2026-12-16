@@ -143,32 +143,33 @@ end
 
 local function collect()
   local settings,problem=config.read(path)
-  if not settings then return {UI.heading("Orb setup"),{problem,colors.orange}} end
+  if not settings then return {UI.heading("Orb setup"),{problem,colors.orange}},problem end
   local jobs,err=validate(settings)
-  if not jobs then return {{err,colors.orange}} end
+  if not jobs then return {{err,colors.orange}},err end
   local state,stateError=store.read(statePath)
-  if not state then return {{stateError,colors.orange}} end
+  if not state then return {{stateError,colors.orange}},stateError end
   state.completed=state.completed or {}
   if type(state.completed)~="table" or (state.active~=nil and type(state.active)~="table") then
-    return {{"Invalid Orb state",colors.orange}}
+    return {{"Invalid Orb state",colors.orange}},"Invalid Orb state"
   end
   for id,amount in pairs(state.completed) do
-    if type(id)~="string" or not config.amount(amount) then return {{"Invalid completed counts",colors.orange}} end
+    if type(id)~="string" or not config.amount(amount) then return {{"Invalid completed counts",colors.orange}},"Invalid completed counts" end
   end
-  local status="Preview"
+  local status,fault="Preview",nil
   local now=os.epoch("utc")
   if settings.enabled==true then
     if now>=nextPoll then
       nextPoll=now+5000
       local ok,result=pcall(step,settings,jobs,state)
       status=ok and result or tostring(result)
+      if not ok then fault=status end
     else status="Waiting for next cycle" end
   end
   local rows={UI.heading(settings.orb),UI.row("Queue",status)}
   for _,job in ipairs(settings.jobs) do
     rows[#rows+1]=UI.row(job.id,(state.completed[job.id] or 0).."/"..job.batches.." batches")
   end
-  return rows
+  return rows,fault
 end
 
-UI.loop("Powah Orb Automation",monitor,collect,5,{status="Recipe queue",service="orb"})
+UI.loop("Powah Orb Automation",monitor,collect,5,{status="Recipe queue",service="orb",serviceConfig=path})

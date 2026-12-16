@@ -12,7 +12,7 @@
 --   CC: Tweaked 1.116.2
 --   Applied Energistics 2 19.2.17
 --
--- Save as "startup" for automatic launch. LIVE MODE is enabled by default.
+-- This IGS build starts in preview. Use its configured Services startup, not an upstream startup copy.
 --
 -- Confirmed/preferred ME Bridge methods from the working monitor:
 --   getItems, isOnline, isConnected
@@ -131,9 +131,7 @@ local settings=dofile(fs.combine(root,"lib/config.lua"))
 local store=dofile(fs.combine(root,"lib/state.lua"))
 local activeService=os._igsServices and os._igsServices.colony
 if activeService and not background then
-    UI.loop("Colony",selectedMonitor,function()
-        return {{"Colony deliveries running in Services"},UI.row("Status",activeService.status)}
-    end,5,{status="Background service"})
+    UI.loop("Colony",selectedMonitor,function()return {} end,5,{service="colony",observe=true})
     return
 end
 local monitor
@@ -209,6 +207,16 @@ local function publishDashboard(status, message, unresolved, requestCount, moved
     dashboard.moved = moved or 0
     dashboard.crafted = crafted or 0
     dashboard.lastUpdate = math.floor(os.epoch("utc") / 1000)
+    if background and dashboard.status~="SCANNING" and type(IGS_SERVICE_SAMPLE)=="function" then
+        IGS_SERVICE_SAMPLE({
+            UI.heading("MineColonies"),
+            UI.row("Mode",CONFIG.dryRun and "Preview" or "Live"),
+            UI.row("Status",dashboard.status),
+            UI.row("Message",dashboard.message),
+            UI.row("Requests",dashboard.requestCount),
+            UI.row(CONFIG.dryRun and "Planned" or "Moved",dashboard.moved),
+        },CONFIG.pollInterval,(dashboard.status=="ERROR" or dashboard.status=="OFFLINE") and dashboard.message or nil)
+    end
 end
 
 --============================== helpers ======================================

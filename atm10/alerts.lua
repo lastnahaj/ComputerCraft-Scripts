@@ -128,19 +128,19 @@ end
 
 local function collect()
   local settings,problem=config.read(path)
-  if not settings then return {UI.heading("Alert setup"),{problem,colors.orange}} end
+  if not settings then return {UI.heading("Alert setup"),{problem,colors.orange}},problem end
   if type(settings.rules)~="table" or #settings.rules==0 or #settings.rules>64 then
-    return {{"Configure between 1 and 64 alert rules",colors.orange}}
+    return {{"Configure between 1 and 64 alert rules",colors.orange}},"Configure between 1 and 64 alert rules"
   end
   local labels={}
   for _,rule in ipairs(settings.rules) do
     if type(rule)~="table" or type(rule.label)~="string" or rule.label=="" or #rule.label>48 or labels[rule.label] then
-      return {{"Rules need unique labels of 1 to 48 characters",colors.orange}}
+      return {{"Rules need unique labels of 1 to 48 characters",colors.orange}},"Rules need unique labels of 1 to 48 characters"
     end
     labels[rule.label]=true
   end
   local cache,rows,messages={}, {UI.heading("Factory rules")}, {}
-  local activeCount=0
+  local activeCount,validCount=0,0
   local now=os.epoch("utc")
   for _,rule in ipairs(settings.rules) do
     local active,detail=evaluate(rule,cache)
@@ -149,7 +149,7 @@ local function collect()
       if states[rule.label]~=true then pending[rule.label]=true end
       if pending[rule.label] then messages[#messages+1]=rule.label end
     elseif active==false then pending[rule.label]=nil end
-    if active~=nil then record(rule.label,active,now,detail) end
+    if active~=nil then validCount=validCount+1;record(rule.label,active,now,detail) end
     local status=active==nil and "Unknown" or active and "ALERT" or "Clear"
     local color=active==nil and colors.orange or active and colors.red or colors.lightGray
     rows[#rows+1]=UI.row(rule.label,status..(detail and " | "..detail or ""),color)
@@ -165,15 +165,22 @@ local function collect()
   end
   if journalError then rows[#rows+1]={journalError,colors.orange} end
   rows[#rows+1]=UI.metric("Active alerts",activeCount,activeCount>0 and colors.red or colors.cyan)
-  return rows
+  return rows,validCount==0 and "All alert rules unavailable" or nil
 end
 
 local function poll()
-  currentRows=service and (service.rows or {{service.status,colors.orange}}) or collect()
-  return currentRows
+  local fault
+  currentRows,fault=collect()
+  return currentRows,fault
 end
 UI.loop("Factory Alerts",monitor,poll,15,{
-  status=service and "Background service" or "Alert panel",
+  status="Alert panel", service="alerts", serviceConfig=path,
+  serviceView=function(rows)
+    if not showHistory then return rows end
+    local history=historyRows()
+    table.insert(history,1,rows[2])
+    return history
+  end,
   view=function() return showHistory and historyRows() or currentRows end,
   toggle=function() showHistory=not showHistory end,
   toggleLabel=function() return showHistory and "RULES" or "LOG" end,

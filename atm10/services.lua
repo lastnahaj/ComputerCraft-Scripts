@@ -6,13 +6,7 @@ local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local config=dofile(fs.combine(root,"lib/config.lua"))
 local station="/igs-control-data/services.json"
 local protocol="igs_services_stop"
-local modules={
-  {"alerts","alerts.lua"},
-  {"history","history.lua"},
-  {"restock","stockpile/restock.lua"},
-  {"orb","orb-automation.lua"},
-  {"colony","colony-exporter/exporter.lua"},
-}
+local modules=dofile(fs.combine(root,"lib/registry.lua")).services
 
 if action=="stop" then
   if os._igsServices then os.queueEvent(protocol);print("Stopping IGS services")
@@ -21,8 +15,13 @@ if action=="stop" then
 elseif action=="status" then
   if not os._igsServices then print("IGS services are stopped");return end
   for _,module in ipairs(modules) do
-    local entry=os._igsServices[module[1]]
-    if entry then print(module[1]..": "..entry.status) end
+    local entry=UI.serviceHealth(module[1])
+    if entry.present then
+      local stamp=entry.age and (entry.age.."s ago") or "no sample"
+      local detail=entry.detail and entry.detail~="Running" and (" | "..entry.detail) or ""
+      local binding=entry.binding and (" | "..entry.binding) or ""
+      print(module[1]..": "..entry.label.." | "..stamp..binding..detail)
+    end
   end
   return
 end
@@ -59,16 +58,21 @@ local function worker(module)
   local panel=fs.combine(root,"lib/panel.lua")
   local headless=setmetatable({}, {__index=UI})
   local function report(message) status.status=tostring(message):sub(1,120) end
+  local function publish(rows,interval,fault)
+    status.interval=interval or 10
+    if type(rows)~="table" or fault then
+      status.phase="fault"
+      report(fault or "Worker did not return rows")
+      return
+    end
+    status.rows,status.updated=rows,os.epoch("utc")
+    status.phase="running"
+    report("Running")
+  end
   function headless.loop(_,_,collect,interval)
     while true do
-      local ok,rows=pcall(collect)
-      if ok then
-        status.rows=rows
-        status.updated=os.epoch("utc")
-        report("Running")
-      else
-        report(rows)
-      end
+      local ok,rows,fault=pcall(collect)
+      publish(ok and rows or nil,interval,not ok and tostring(rows) or fault)
       sleep(interval or 10)
     end
   end
@@ -79,10 +83,12 @@ local function worker(module)
       return dofile(file)
     end,
     IGS_SERVICE=true,
+    IGS_SERVICE_SAMPLE=publish,
     print=report,
     printError=report,
   },{__index=_ENV})
   while true do
+    status.phase="starting"
     report("Starting")
     local ok,err=pcall(function()
       local run=assert(loadfile(path,"t",env))
@@ -90,6 +96,7 @@ local function worker(module)
       elseif id=="colony" then run("","--service")
       else run("") end
     end)
+    status.phase="fault"
     report(ok and "Exited. Retrying in 30s" or err)
     sleep(30)
   end
@@ -105,7 +112,9 @@ end
 local tasks={waitForStop}
 for _,module in ipairs(selected) do
   local entry=module
-  running[entry[1]]={status="Starting"}
+  local spec=settings.services[entry[1]]
+  running[entry[1]]={status="Starting",phase="starting",config=entry[3],
+    binding=entry[1]=="restock" and spec.bridge or nil}
   tasks[#tasks+1]=function() worker(entry) end
 end
 if action=="start" then

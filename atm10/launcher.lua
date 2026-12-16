@@ -49,6 +49,7 @@ local function filterApps()
 end
 
 local descriptions={
+  coverage="Unmapped devices", miner="Search and ore counts", flow="Line throughput", sensors="Block and weather",
   center="Factory overview", diagnostics="Peripheral tools", energy="Power network",
   powah="Generation telemetry", mekanism="Machine telemetry", storage="Resource browser",
   ae2="Network dashboard", stockpile="Target levels", colony="Requests and deliveries",
@@ -57,6 +58,7 @@ local descriptions={
   restock="Craft to stock targets", fluids="Tanks and coolant",
   alerts="Factory conditions", create="Trains and kinetics",
   orbAutomation="Recipe queue", history="Saved power and output", fleet="Turtle job status",
+  media="Music and monitor movies",
 }
 local function layout()
   local w,h=screen.getSize()
@@ -194,6 +196,7 @@ end
 
 local function arguments(app)
   local monitor = name or ""
+  if app.mode=="worksite" then return {monitor,app.id} end
   if app.mode=="stock" or app.mode=="storage" or app.mode=="restock" then
     local bridge = choose("Storage bridge",registry.candidates(devices,app.requirements[1].matches))
     if not bridge then return end
