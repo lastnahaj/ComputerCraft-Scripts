@@ -1,68 +1,62 @@
-<p align="center">
-  <img src="assets/hero.svg" alt="IGS Control Suite — Monitor. Automate. Control." width="100%">
-</p>
-
 # IGS Control Suite
 
-**A factory console for All the Mods 10.** See where power is going, keep your storage stocked, and catch problems before they stall a production line. Run it on a CC: Tweaked computer, an Advanced Monitor, or a monitor wall.
+[![Control Suite compact launcher rendered from terminal output with sample data](assets/control-suite.png)](docs/screens.md)
 
-[**Quick install**](#quick-install) · [**Configure your factory**](docs/factory.md) · [**Connect SCADA**](docs/scada.md) · [**Releases**](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
+A factory console for All the Mods 10. See what's connected, then add the panels and automation you need. Control Suite runs on CC:Tweaked computers and Advanced Monitors, without an extra Minecraft client mod.
 
-| Monitor | Automate | Keep watch |
-| :--- | :--- | :--- |
-| Energy, tanks, storage, Create stations, and reactors | Restock AE2 or Refined Storage, queue Powah Orb recipes, and route colony deliveries | Run alerts and history in the background. Check Turtle Fleet status and SCADA alarm signals. |
+[Program reference](docs/module-reference.md) · [Factory setup](docs/factory.md) · [Coverage](docs/coverage.md) · [Media Room](docs/media.md) · [Terminal captures](docs/screens.md) · [Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
 
-## Quick install
+## Get running
 
-On a CC: Tweaked computer with HTTP enabled, run:
+Download the installer for [v0.4.0](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.4.0). Use the matching release; older tags can't install later modules. Before updating, stop running apps and services and back up `/igs-control-data`, `/igs-control` and any IGS startup entry.
 
-```text
-wget https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/v0.3.0-beta.1/install.lua igs-install.lua
+On the computer terminal with CC:Tweaked HTTP enabled:
+
+~~~text
+wget https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.4.0/install.lua igs-install.lua
 igs-install.lua
-igs-control/launcher.lua
-```
+~~~
 
-1. **Connect your gear.** Attach a wired modem to each peripheral and enable access. Open **Diagnostics** to see the names your computer can reach.
-2. **Pick a display.** Run `igs-control/launcher.lua monitor_0` with your monitor's actual name. A directly attached monitor may be named after its side, such as `right`.
-3. **Configure a module.** Run `igs-control/setup.lua` for available templates. For example, `igs-control/setup.lua restock` creates a preview configuration under `/igs-control-data`.
+The installer only fetches its fixed source revision. It does not start a service, copy media fixtures or enable automation. If HTTP is disabled, use the same tagged ZIP and copy its `atm10/` contents into `/igs-control/` after backing up and moving the previous program folder out of the way.
 
-> [!NOTE]
-> **0.3.0 Beta 1** targets ATM10 on Minecraft 1.21.1. Lua CI and CraftOS installer tests cover the build. In-world checks for live mod peripherals remain open. Item-moving modules start in preview. [Compatibility and validation](docs/validation.md)
+1. Attach wired modems to your machines and enable their peripheral access. On a spare computer, use `peripherals` or **Diagnostics** to see the names the computer actually sees.
+2. Run `igs-control/launcher.lua` on the terminal. For an Advanced Monitor, pass its name: `igs-control/launcher.lua monitor_0`. Use the attached side such as `top` for a direct connection. An Advanced Monitor supports touch; the terminal supports keyboard controls.
+3. In **Diagnostics**, check the device's type and available methods. **Coverage** can suggest an app or generic route from those names; it can't see a device that hasn't been exposed.
+4. Open **Control Center** for an overview or choose one app. For example, `igs-control/setup.lua restock` creates a preview template. Review the proposed orders before allowing writes.
 
-## Find the right module
-
-| I want to… | Open |
-| :--- | :--- |
-| Check factory status and connected devices | **Control Center**, **Diagnostics** |
-| Track FE/t, stored energy, and trends | **Energy**, **Powah**, **Mekanism**, **Factory History** |
-| Browse AE2 or RS, organize stock, or check coolant | **Storage**, **Storage / AE2**, **Stockpile**, **Fluid Inventory** |
-| Maintain stock or complete configured jobs | **Stockpile Restock**, **Powah Orb Automation**, **Colony** |
-| See a stalled line or low inventory | **Factory Alerts**, **Inventory**, **Orb Inventory**, **Apiary / Output** |
-| Track trains or turtles | **Create**, **Turtle Fleet** |
-| Watch reactor readings and facility alarms | **Reactor**, **Draconic**, **Mekanism SCADA** |
-
-## Leave the factory running
-
-- **Background jobs.** Create a services config with `igs-control/setup.lua services`, then enable the services you need. On an Advanced Computer, `igs-control/services.lua start` opens a background tab.
-- **Alerts.** Use `igs-control/setup.lua edit alerts` to select devices and edit thresholds or the private Chat Box recipient. Tap **Log** in Factory Alerts to see recent changes.
-- **Startup.** Run `igs-control/setup.lua boot` to add an IGS startup entry. Enable writes in each module's own config when you're ready. [Service and module setup](docs/factory.md)
+| Need | Open |
+|---|---|
+| Find devices and check actual worker status | Diagnostics, Coverage, Coverage → Services |
+| Watch energy, flow, reactor telemetry and trends | Energy, Powah, Mekanism, Flow Meters, Reactor, Draconic, Factory History |
+| Browse storage, target shortages, tanks and output | Storage, Storage / AE2, Stockpile, Fluid Inventory, Inventory, Orb Inventory, Apiary Output |
+| Maintain stock, run known Orb recipes and feed a colony | Stockpile Restock, Powah Orb Automation, Colony |
+| Check miner, train/gauge and site sensor readings | Digital Miner, Create, Site Sensors |
+| Monitor facility alarms, low levels and turtles | Mekanism SCADA, Factory Alerts, Turtle Fleet |
+| Play local converted media | Media Room |
 
 <details>
 <summary>Launcher controls</summary>
 
-Tap the category sidebar or use **Tab** to browse. Tap an app or use the arrow keys and **Enter** to open it. Use **+**, **`*`**, or **F** to manage favorites. Select an unavailable module to see what it requires.
+Select a category with **Tab** or a touch. Use the arrow keys and **Enter** or tap an app. Use **+**, **`*`** or **F** to manage favorites. Select an unavailable module to see what it requires.
 
 </details>
 
-<details>
-<summary>Updates and rollback</summary>
+## Know when it writes
 
-Download the installer from the release you want, using a fresh filename. The installer checks the pinned files and saves the previous program directory at `/igs-control.backup`. Move an existing backup before installing again.
+**Coverage → Services** separates configured settings from the actual worker status and its last sample. It doesn't start a worker. Press **S** or tap the mode button. It shows the next mode: **REVIEW**, **GENERIC**, **SERVICES**, then **ALL**. An enabled setting can have a missing or stale worker; a running worker can still be in Preview.
 
-Run `igs-install.lua rollback` to restore the previous copy. An interrupted install can leave `/igs-control.stage`. Your module settings and history are kept under `/igs-control-data`.
+Crafting and item-transfer apps are experimental and start in preview unless your existing configuration already enables writes. Verify each source, recipe and destination before changing that setting. Keep the Orb and Colony ledgers, and reconcile any pending transfer before trying again. Chat Box notifications and startup services are separate opt-ins.
 
-</details>
+Media Room plays small IGSV1 clips and DFPWM audio. Copy media you can lawfully use, or the optional synthetic [Playback Test](samples/README.md) from the matching release. Omit `speakers` to discover speakers. An explicit empty list, `null`, invalid list or list with no connected speakers stays silent instead of playing through other devices. A valid movie can keep playing silently. Detected endpoints do not mean an audience heard sound.
 
-[Changelog](atm10/CHANGELOG.md) · [Upstream credits and licenses](atm10/UPSTREAM-AUDIT.md) · [Validation](docs/validation.md)
+## Update without losing state
 
-Maintained by [Infinite Gaming Servers](https://infinitegamingservers.com/).
+Existing module paths remain available. Use `igs-control/services.lua status`, `start`, `stop` or `headless` as before. `igs-control/setup.lua boot` adds one optional IGS startup entry; it doesn't bypass the individual module settings. Stop workers before rollback and preserve local ledgers and settings. After a successful update, the installer keeps the previous programs under `/igs-control.backup`; save that separately before another update. Run `igs-install.lua rollback` (or use the actual saved installer filename) to restore it. Remove just the IGS startup entry if you no longer want it to start on boot.
+
+Pack reference: Minecraft **1.21.1**, NeoForge **21.1.268**, ATM10 **8.7**. The official client manifest lists CC:Tweaked **1.113.1**; the server archive includes **1.113.1** and **1.120.2**. Run only the correct build and confirm the actual server startup log. AP-specific views use Advanced Peripherals **0.8.2a**. Coverage is based on advertised APIs, not a test of every installed mod. [Compatibility and validation](docs/validation.md)
+
+The image shows the compact v0.4.0 launcher, rendered from Control Suite output with sample data. It is not an in-world screenshot. [Open the wide layout and the three-screen workflow gallery](docs/screens.md).
+
+[Changelog](atm10/CHANGELOG.md) · [SCADA setup](docs/scada.md) · [Upstream credits and licenses](atm10/UPSTREAM-AUDIT.md)
+
+Copyright © 2026 [Infinite Gaming Servers](https://infinitegamingservers.com/). By LastNahaj. Upstream adaptations retain their original licenses and attribution.

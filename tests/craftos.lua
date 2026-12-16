@@ -13,6 +13,51 @@ local function read(path)
   return contents
 end
 
+-- Exercise the real ROM JSON parser, app code and filesystem while isolating audio.
+local function mediaConfigSmoke()
+  local base="/igs-control-data"
+  local app="/igs-control/media.lua"
+  fs.makeDir(base.."/media")
+  write(base.."/media/Test.dfpwm","tone")
+  local function probe(config, expected)
+    write(base.."/media.json",config)
+    local drawn,plays,step={},0,0
+    local output={
+      isColor=function()return true end,getSize=function()return 58,14 end,
+      setCursorPos=function()end,setBackgroundColor=function()end,setTextColor=function()end,
+      clear=function()end,write=function(line)drawn[#drawn+1]=line end,
+    }
+    local appEnv=setmetatable({
+      shell={getRunningProgram=function()return app end},
+      os=setmetatable({pullEventRaw=function()
+        step=step+1
+        assert(step<=2,"Media did not exit")
+        return "key",step==1 and keys.enter or keys.q
+      end},{__index=os}),
+      term={current=function()return output end},
+      peripheral={
+        getNames=function()return {"speaker_0"} end,
+        hasType=function(name,kind)return name=="speaker_0" and kind=="speaker" end,
+        call=function(name,method)
+          assert(name=="speaker_0")
+          if method=="playAudio" then plays=plays+1;return true end
+          assert(method=="stop")
+        end,
+      },
+    },{__index=_ENV})
+    -- dofile loads the shared panel with this same in-game terminal mock.
+    appEnv.dofile=function(path)return assert(loadfile(path,"t",appEnv))() end
+    assert(loadfile(app,"t",appEnv))()
+    local text=table.concat(drawn,"\n")
+    assert(plays==expected,"Media JSON speaker authorization differs for "..config)
+    assert(expected>0 or text:find("speaker",1,true),"Missing speaker diagnostic")
+  end
+  probe('{"speakers":null}',0)
+  probe('{"speakers":["speaker_0",null]}',0)
+  probe('[]',0)
+  probe('{}',1)
+end
+
 local function smoke()
   for _,path in ipairs({"/startup.lua","/igs-control","/igs-control.stage","/igs-control.backup","/igs-control.rollback","/igs-control-data"}) do
     assert(not fs.exists(path),"Smoke test requires a fresh filesystem: "..path)
@@ -32,10 +77,11 @@ local function smoke()
   end
   write("/startup.lua","-- smoke test sentinel")
   installer()
-  for _,file in ipairs({"launcher.lua","setup.lua","orb-automation.lua","history.lua","fleet/agent.lua","fleet/monitor.lua"}) do
+  for _,file in ipairs({"launcher.lua","setup.lua","orb-automation.lua","history.lua","fleet/agent.lua","fleet/monitor.lua","coverage.lua","worksite.lua","media.lua"}) do
     assert(fs.exists("/igs-control/"..file),"Missing installed file "..file)
   end
 
+  mediaConfigSmoke()
   assert(shell.run("/igs-control/setup.lua","restock"))
   local path="/igs-control-data/restock.json"
   local fresh=textutils.unserializeJSON(read(path))
@@ -61,7 +107,10 @@ local function smoke()
     assert(shell.run("/igs-control/services.lua","headless"),"Service runner failed")
   end,function()
     sleep(1)
-    assert(os._igsServices and os._igsServices.alerts.updated and os._igsServices.history.updated,"Services did not poll")
+    assert(os._igsServices and os._igsServices.alerts.updated and os._igsServices.alerts.phase=="running",
+      "Alerts did not create a live sample")
+    assert(os._igsServices.history.phase=="fault" and not os._igsServices.history.updated,
+      "An unavailable history sensor must not create a sample")
     local log=textutils.unserializeJSON(read("/igs-control-data/alert-history.json"))
     assert(log.states["Test device"]==true and #log.events==1,"Alert transition was not saved")
     assert(shell.run("/igs-control/services.lua","stop"))

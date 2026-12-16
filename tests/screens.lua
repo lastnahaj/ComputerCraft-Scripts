@@ -178,7 +178,7 @@ local cases={
 }
 local originalPrint=print
 local function run(case,geometry,actions)
-  local id,script,selection,args,expected,delivery=table.unpack(case)
+  local id,script,selection,args,expected,delivery,serviceState=table.unpack(case,1,7)
   local screen=monitor(geometry[1],geometry[2])
   local computer=monitor(51,19)
   local path="atm10/"..script
@@ -194,6 +194,12 @@ local function run(case,geometry,actions)
   local renderThread
   local sent=0
   local saved={}
+  if serviceState then
+    files["/igs-control-data/services.json"]="service-readiness-test"
+    files["/igs-control-data/alerts.json"]="readable"
+    files["/igs-control-data/history.json"]="readable"
+    files["/igs-control-data/restock.json"]="readable"
+  end
   if delivery then
     files["/igs-control-data/colony.json"]="delivery-test"
     connected.delivery_chest=device("inventory",{size=27,list={}})
@@ -251,6 +257,10 @@ local function run(case,geometry,actions)
       return tostring(#saved)
     end,
     unserializeJSON=function(data)
+      if data=="service-readiness-test" then
+        return {enabled=true,services={alerts={enabled=true},history={enabled=true},
+          restock={enabled=true,bridge="me_bridge_0"}}}
+      end
       if data=="delivery-test" then
         return {enabled=true,bridge="me_bridge_0",colony="colony_integrator_0",output="delivery_chest",
           api=delivery=="legacy" and "legacy" or "target-first",limit=16,allowed={["minecraft:oak_planks"]=true}}
@@ -311,6 +321,7 @@ local function run(case,geometry,actions)
     call=function(name,method,...) return assert(peripheral.wrap(name)[method],"Missing method "..method)(...) end,
   }
   os.epoch=function() return 1800000000000 end
+  os._igsServices=serviceState
   os.day=function() return 42 end
   os.startTimer=function() timer=timer+1;return timer end
   os.cancelTimer=function() end
@@ -324,7 +335,11 @@ local function run(case,geometry,actions)
     local step=actions and actions[events]
     if step then
       local snapshot=textOf(screen)
-      if step.expect then assert(snapshot:find(step.expect,1,true),id.." missing "..step.expect) end
+      if step.expect then
+        for _,expectedText in ipairs(type(step.expect)=="table" and step.expect or {step.expect}) do
+          assert(snapshot:find(expectedText,1,true),id.." missing "..expectedText.."\n"..snapshot)
+        end
+      end
       if step.absent then assert(not snapshot:find(step.absent,1,true),id.." repeated "..step.absent) end
       if step.capture then capture(screen,step.capture) end
       if step.resize then
@@ -353,6 +368,7 @@ local function run(case,geometry,actions)
   printError=function(message) errors[#errors+1]=message end
   local ok,err=pcall(assert(loadfile(path)),table.unpack(args))
   print=realPrint
+  os._igsServices=nil
   assert(ok,id..": "..tostring(err))
   assert(#errors==0,id..": "..table.concat(errors,"\n"))
   if delivery then assert(sent==1,id.." did not submit exactly once") end
@@ -361,13 +377,55 @@ end
 for _,case in ipairs(cases) do
   run(case,{72,17,capture=true})
 end
-run(cases[1],{72,17},{{x=26},{expect="9-16 of 22",absent="Control Center",capture="launcher-more",x=26},
-  {expect="17-22 of 22",absent="Colony",capture="launcher-last"}})
+-- Eight cards per 72x17 page. Check every page, including a partial last row.
+local total=#dofile("atm10/lib/registry.lua").apps
+local pages={{x=26}}
+for start=9,total,8 do
+  local finish=math.min(total,start+7)
+  pages[#pages+1]={
+    expect=("%d-%d of %d"):format(start,finish,total),
+    absent=start==9 and "Control Center" or "Colony",
+    capture=start==9 and "launcher-more" or finish==total and "launcher-last" or nil,
+    x=finish<total and 26 or nil,
+  }
+end
+run(cases[1],{72,17},pages)
 run(cases[2],{32,9},{{resize={24,8}},{expect="Control Center"}})
 run(cases[7],{72,17},{{x=47},{expect="A-Z",x=58},{expect='matching "iron"'}})
 run(cases[8],{72,17},{{x=57},{expect="Low stock"}})
 run(cases[6],{32,10},{{x=15,expect="71.7%"},{expect="Activity"}})
 run(cases[9],{72,17},{{x=45},{expect="Town Hall"}})
+
+catalog.miner_0=device("digitalMiner",{getState="FINISHED",isRunning=true,getToMine=126,
+  getRadius=32,getMinY=-64,getMaxY=96,getSilkTouch=true,getAutoEject=true,getAutoPull=false})
+catalog.fluid_detector_0=device("fluid_detector",{getTransferRate=1200,getMaxTransferRate=8000,
+  getTransferRateLimit=2000,getLastTransferedId="minecraft:water",getReadyTransferId="minecraft:water"})
+catalog.gas_detector_0=device("gas_detector",{getTransferRate=16,getMaxTransferRate=1024,
+  getTransferRateLimit=256,getLastTransferedId="mekanism:oxygen",getReadyTransferId="mekanism:oxygen"})
+catalog.reader_0=device("block_reader",{getBlockState={name="minecraft:redstone_lamp",state={lit=true}}})
+catalog.weather_0=device("environment_detector",{getDimension="minecraft:overworld",getBiome="minecraft:plains",
+  isRaining=false,isThunder=false,getSkyLightLevel=15,getBlockLightLevel=0,getDayLightLevel=12})
+catalog.unknown_0=device("custom_machine",{getFoo=1})
+run({"miner","worksite.lua",{"miner_0"},{"monitor_0","miner"},"Search complete"},{72,17,capture=true})
+run({"flow","worksite.lua",{"fluid_detector_0","gas_detector_0"},{"monitor_0","flow"},"minecraft:water"},
+  {72,17,capture=true},{{x=55},{expect="mekanism:oxygen",absent="minecraft:water",x=55},{expect="minecraft:water"}})
+run({"sensors","worksite.lua",{"reader_0","weather_0"},{"monitor_0","sensors"},"redstone_lamp"},
+  {72,17,capture=true},{{x=55},{expect="minecraft:plains",resize={32,10}},{expect="Dimension"}})
+run({"coverage","coverage.lua",{"miner_0","factory_chest_0","unknown_0"},{"monitor_0"},"unknown_0"},
+  {72,17,capture=true},{{x=55},{expect="custom_machine",absent="factory_chest_0",x=55},
+    {expect="factory_chest_0",absent="unknown_0"}})
+local readiness={
+  history={updated=1799999810000,status="Running",phase="running",rows={{"Sample"}},
+    interval=30,config="/igs-control-data/history.json"},
+  restock={updated=1799999996000,status="Running",phase="running",binding="me_bridge_0",
+    rows={{"Preview sample"}},interval=30,config="/igs-control-data/restock.json"},
+}
+run({"service-list","coverage.lua",{},{"monitor_0"},"Advertised APIs",nil,readiness},{72,22},{
+  {x=55},{x=55},{x=55},
+  {expect={"Service readiness","Stopped","Stale","Running","4s ago","190s ago","Preview"},
+    capture="service-readiness",x=71},
+})
+run({"no-meter","worksite.lua",{"miner_0"},{"monitor_0","flow"},"No matching"},{24,8})
 run({"ae2-wide","ae2-monitor/monitor.lua",{"me_bridge_0"},{"monitor_0"},"Network power"},{84,27,capture=true})
 
 run({"meter-only","power-monitor.lua",{"energy_detector_0"},{"monitor_0","all"},"Measured transfer"},{32,10})
