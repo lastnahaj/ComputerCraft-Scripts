@@ -8,12 +8,12 @@ A factory console for All the Mods 10. See what's connected, then add the panels
 
 ## Get running
 
-Download the installer for [v0.4.0](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.4.0). Use the matching release; older tags can't install later modules. Before updating, stop running apps and services and back up `/igs-control-data`, `/igs-control` and any IGS startup entry.
+Download the installer for [v0.4.1](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.4.1). Use the matching release; older tags can't install later modules. Before updating, stop running apps and services and back up `/igs-control-data`, `/igs-control` and any IGS startup entry.
 
 On the computer terminal with CC:Tweaked HTTP enabled:
 
 ~~~text
-wget https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.4.0/install.lua igs-install.lua
+wget https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.4.1/install.lua igs-install.lua
 igs-install.lua
 ~~~
 
@@ -54,6 +54,8 @@ Media Room plays small IGSV1 clips and DFPWM audio. Copy media you can lawfully 
 Existing module paths remain available. Use `igs-control/services.lua status`, `start`, `stop` or `headless` as before. `igs-control/setup.lua boot` adds one optional IGS startup entry; it doesn't bypass the individual module settings. Stop workers before rollback and preserve local ledgers and settings. After a successful update, the installer keeps the previous programs under `/igs-control.backup`; save that separately before another update. Run `igs-install.lua rollback` (or use the actual saved installer filename) to restore it. Remove just the IGS startup entry if you no longer want it to start on boot.
 
 Pack reference: Minecraft **1.21.1**, NeoForge **21.1.268**, ATM10 **8.7**. The official client manifest lists CC:Tweaked **1.113.1**; the server archive includes **1.113.1** and **1.120.2**. Run only the correct build and confirm the actual server startup log. AP-specific views use Advanced Peripherals **0.8.2a**. Coverage is based on advertised APIs, not a test of every installed mod. [Compatibility and validation](docs/validation.md)
+
+Factory History supports optional [fluid and chemical flow channels](docs/factory.md#factory-history) on compatible Advanced Peripherals detectors. It preserves measured zeroes without treating missing data as zero or a stalled line.
 
 The image shows the compact v0.4.0 launcher, rendered from Control Suite output with sample data. It is not an in-world screenshot. [Open the wide layout and the three-screen workflow gallery](docs/screens.md).
 

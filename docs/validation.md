@@ -10,6 +10,17 @@ Inspection confirmed the target-first storage export signature, the modern craft
 
 GitHub Actions checks Lua 5.2 syntax and runs the mocked application, touch, installer, and automation tests. The mocks cover common reads and writes, including duplicate suppression, blocked delivery, interrupted Orb batches, retained history, stale turtle reports, true service age, isolation by bridge/configuration, and fail-closed media speaker selection. Tagged CI checks all installed path bytes against the exact origin commit, not only the URL format.
 
+The dedicated `tests/history-flow.lua` fixture checks read-only flow type matching, valid zero, disconnected/stale/failed states, saved data, time gaps and retention. `tests/history-flow-craftos.lua` exercises the installed launcher and real CraftOS JSON/filesystem in two separate emulator processes; the provided meter methods are simulated. Neither suite certifies live transfer hardware. To repeat the restart fixture, use the variables from the general smoke test below with a fresh, separate test data directory. Put the exact `local revision` from its `install.lua` in the second script argument; use the same data directory for both commands:
+
+```powershell
+$pin = 'replace-with-the-40-character-revision-from-install.lua'
+foreach ($phase in @('seed', 'resume')) {
+  & $craftos --headless --directory $data --mount-ro "igs-src=$repo" --script "$repo/tests/history-flow-craftos.lua" --args "$phase $pin"
+}
+```
+
+Look for `IGS_FLOW_SEED_PASS` and `IGS_FLOW_RESUME_PASS`. The seeded directory must be separate from the general CraftOS smoke-test directory below.
+
 For a CraftOS smoke test, use the [CraftOS-PC console build](https://github.com/MCJack123/craftos2/releases/tag/v2.8.3). Run from the repository root with a fresh emulator data directory.
 
 ```powershell

@@ -1,0 +1,6 @@
+{
+  "channels": [
+    {"id": "coolant-flow", "kind": "fluid-flow", "peripheral": "fluid_detector_0"},
+    {"id": "reactor-chemical-flow", "kind": "chemical-flow", "peripheral": "gas_detector_0"}
+  ]
+}

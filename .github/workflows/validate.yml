@@ -24,6 +24,7 @@ jobs:
           lua5.2 tests/screens.lua
           lua5.2 tests/automation.lua
           lua5.2 tests/service-health.lua
+          lua5.2 tests/history-flow.lua
           lua5.2 tests/media.lua "samples/IGS Playback Test.igsv" "samples/IGS Playback Test.dfpwm"
       - name: Convert a local synthetic media fixture
         run: python3 tests/media_encoder.py
