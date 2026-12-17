@@ -1,4 +1,4 @@
-local R = {version = "0.4.0"}
+local R = {version = "0.4.1"}
 
 local function hasType(device, ...)
   for _, kind in ipairs({...}) do
@@ -34,15 +34,26 @@ function R.power(device, profile)
     or R.energyMeter(device) or (m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy))
 end
 
+-- AP detectors share a getter name, but represent three different quantities.
+function R.flowKind(device)
+  if not device.methods.getTransferRate then return nil end
+  local t=device.types
+  local fluid,chemical,energy=t.fluid_detector,t.gas_detector,t.energy_detector
+  if fluid then return not chemical and not energy and "fluid" or nil end
+  if chemical then return not energy and "chemical" or nil end
+  if energy then return "energy" end
+end
+
+function R.flowCount(value)
+  if type(value)=="number" and value>=0 and value<=9007199254740991 and value%1==0 then return value end
+end
+
 -- Match the peripheral type, not the modem name. Never probe by calling a machine.
 function R.worksite(device)
   local t, m = device.types, device.methods
   if t.digitalMiner and m.getState and m.getToMine and m.isRunning then return "miner", "miner" end
-  if m.getTransferRate then
-    if t.fluid_detector then return "flow", "fluid" end
-    if t.gas_detector then return "flow", "chemical" end
-    if t.energy_detector then return "flow", "energy" end
-  end
+  local flow=R.flowKind(device)
+  if flow then return "flow",flow end
   if t.block_reader and m.getBlockState then return "sensors", "block" end
   if t.environment_detector and m.getDimension and m.getBiome then return "sensors", "environment" end
 end
@@ -122,16 +133,20 @@ R.apps = {
   {id="media", name="IGS Media Room", category="Media", path="media.lua"},
 }
 
+function R.describe(name)
+  local kinds={peripheral.getType(name)}
+  if not kinds[1] then return nil end
+  local device={name=name,types={},methods={},key=(name.." "..table.concat(kinds," ")):lower()}
+  for _,kind in ipairs(kinds) do device.types[kind]=true end
+  for _,method in ipairs(peripheral.getMethods(name) or {}) do device.methods[method]=true end
+  return device
+end
+
 function R.scan()
   local devices = {}
   for _, name in ipairs(peripheral.getNames()) do
-    local kinds = {peripheral.getType(name)}
-    if kinds[1] then
-      local device = {name=name, types={}, methods={}, key=(name.." "..table.concat(kinds, " ")):lower()}
-      for _, kind in ipairs(kinds) do device.types[kind] = true end
-      for _, method in ipairs(peripheral.getMethods(name) or {}) do device.methods[method] = true end
-      devices[#devices+1] = device
-    end
+    local device=R.describe(name)
+    if device then devices[#devices+1]=device end
   end
   table.sort(devices, function(a, b) return a.name < b.name end)
   return devices

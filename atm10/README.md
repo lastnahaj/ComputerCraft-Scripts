@@ -1,4 +1,4 @@
-# IGS Control Suite | ATM10 0.4.0
+# IGS Control Suite | ATM10 0.4.1
 
 Copyright © 2026 Infinite Gaming Servers. Project by LastNahaj. Original code and adapted modules retain their individual attribution and license notices; see [UPSTREAM-AUDIT.md](UPSTREAM-AUDIT.md).
 
@@ -9,6 +9,7 @@ IGS Control Suite is 27 in-game applications and views for monitoring and operat
 - All the Mods 10 **8.7**, Minecraft **1.21.1**, NeoForge **21.1.268**.
 - Tested against the official **CC:Tweaked 1.113.1** and **1.120.2** DFPWM decoders with mocked display, speakers and HTTP. The server archive contains both entries; run just the server's verified supported build, not both. Whole ATM10 worlds, physical audio, and IGS production wiring are not verified by the decoder tests.
 - Advanced Peripherals **0.8.2a** is required only for views depending on its exposed devices (ME/RS bridges, Colony Integrator, Flow Meters or Site Sensors, and optional chat notification). Mekanism, Powah, Create and reactor integrations require their respective pack mods and connected peripherals. See [coverage](../docs/coverage.md).
+- Factory History can optionally retain fluid and chemical samples from matching AP detectors. Measured zeroes are kept; missing samples are not filled in. See [the configuration and rollback instructions](../docs/factory.md#factory-history).
 - Real CraftOS-PC **2.8.3** testing checks file operations, setup, service startup/stop, configuration isolation, installation and rollback. This is an emulator, not Minecraft.
 
 ## Start and operate

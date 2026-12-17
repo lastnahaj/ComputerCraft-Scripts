@@ -347,7 +347,7 @@ function M.loop(title,monitor,collect,interval,opts)
       local health=checkObserver()
       rows=M.serviceRows(health)
       if opts.serviceView and health.label~="Binding mismatch" then
-        local ok,view=pcall(opts.serviceView,rows)
+        local ok,view=pcall(opts.serviceView,rows,health)
         if ok and type(view)=="table" then rows=view
         elseif not ok then rows[#rows+1]={"View error: "..tostring(view),colors.red} end
       end

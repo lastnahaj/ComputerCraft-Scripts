@@ -1,5 +1,10 @@
 # IGS Control Suite changelog
 
+## 0.4.1
+
+- Factory History can optionally record AP Fluid Detector and Gas Detector measurements in native units. Preserve valid zeroes, distinguish unavailable readings and show gaps between valid measurements.
+- Existing channels, saved data, the standard example, service defaults and all automation behavior remain unchanged. The new readers cannot write to peripherals.
+
 ## 0.4.0
 
 - Add read-only Digital Miner, AP Flow Meters and Site Sensors.

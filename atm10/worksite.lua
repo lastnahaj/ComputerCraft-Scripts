@@ -53,7 +53,7 @@ end
 
 local function flow(rows,d,kind)
   local labels={energy="Energy (FE/t)",fluid="Fluid (mB/t)",chemical="Chemical (units/t)"}
-  local rate=count(read(d,"getTransferRate"))
+  local rate=registry.flowCount(read(d,"getTransferRate"))
   rows[#rows+1]=UI.metric(labels[kind],rate,rate==nil and colors.orange)
   rows[#rows+1]=UI.row("Configured limit",count(read(d,"getTransferRateLimit")))
   rows[#rows+1]=UI.row("Device maximum",count(read(d,"getMaxTransferRate")))
