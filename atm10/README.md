@@ -1,4 +1,4 @@
-# IGS Control Suite | ATM10 0.4.1
+# IGS Control Suite | ATM10 0.5.0
 
 Copyright © 2026 Infinite Gaming Servers. Project by LastNahaj. Original code and adapted modules retain their individual attribution and license notices; see [UPSTREAM-AUDIT.md](UPSTREAM-AUDIT.md).
 
@@ -26,7 +26,7 @@ igs-control/services.lua status
 
 Replace `top` with the exact listed name of a wired monitor if applicable. A wireless modem is not a wired bridge to remote machine peripherals. Some modules require a peripheral name or configuration; see [every app and direct command](../docs/module-reference.md), [wiring and service readiness](../docs/coverage.md), [media inputs](../docs/media.md) and [optional factory services](../docs/factory.md). These linked companion docs form part of the GitHub release ZIP; the in-game installer copies only `atm10/` files.
 
-The installer avoids editing startup, persistent configuration or machines. The optional `setup.lua boot` explicitly adds a separate startup entry. Restock, Orb and Colony are **opt-in experimental automation** and must remain in preview until tested with your actual wiring and permissions. Use one supervisor or standalone process per writable device, not both; do not share writable devices across computers. Apps do not provide a Minecraft permission system. Control access via CC:Tweaked computers, their network and server permissions. SCADA is an annunciator, not a reactor interlock.
+The installer avoids editing startup, persistent configuration or machines. The optional `setup.lua boot` explicitly adds a separate startup entry. Restock, Orb and Colony are **opt-in experimental automation** and must remain in preview until tested with your actual wiring and permissions. Use one supervisor or standalone process per writable device, not both. The [local write guard](../docs/write-safety.md) only coordinates apps using the same exact resources on this computer; do not share writable devices across computers. Apps do not provide a Minecraft permission system. Control access via CC:Tweaked computers, their network and server permissions. SCADA is an annunciator, not a reactor interlock.
 
 ## Update and rollback
 

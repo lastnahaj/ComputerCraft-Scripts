@@ -1,5 +1,12 @@
 # IGS Control Suite changelog
 
+## 0.5.0
+
+- Search and filter for ready apps from an existing Launcher category, with unchanged favorites and direct commands.
+- Search Media Room titles and build a bounded session queue with explicit start, manual navigation and no startup playback.
+- Coordinate live Restock, Orb, and Colony ownership on the same computer. A competing writer remains blocked until explicitly restarted; interrupted writes require manual reconciliation.
+- Keep opt-in Factory History flow channels and all existing machine, startup, and media configuration defaults.
+
 ## 0.4.1
 
 - Factory History can optionally record AP Fluid Detector and Gas Detector measurements in native units. Preserve valid zeroes, distinguish unavailable readings and show gaps between valid measurements.

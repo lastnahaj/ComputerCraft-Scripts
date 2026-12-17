@@ -129,6 +129,7 @@ local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local settings=dofile(fs.combine(root,"lib/config.lua"))
 local store=dofile(fs.combine(root,"lib/state.lua"))
+local guard=dofile(fs.combine(root,"lib/write-guard.lua"))
 local activeService=os._igsServices and os._igsServices.colony
 if activeService and not background then
     UI.loop("Colony",selectedMonitor,function()return {} end,5,{service="colony",observe=true})
@@ -172,6 +173,8 @@ if fs.exists(livePath) then
         CONFIG.stateFile=fs.combine(dataDir,"deliveries.json")
     end
 end
+local writer=delivery and guard.new(IGS_AUTOMATION_GROUP and "Supervised Colony" or "Standalone Colony",
+    IGS_AUTOMATION_GROUP,"colony")
 local dashboard = {
     status = "STARTING",
     message = "Waiting for first scan",
@@ -869,6 +872,7 @@ local function exportStoredItem(stored, amount, matchType)
     else
         result,err=safeCall("exportItem",bridge.exportItem,delivery.output,filter)
     end
+    guard.interrupted(writer,err)
     local moved=type(result)=="table" and (result.count or result.amount) or result
     if settings.amount(moved) and moved<=amount then return moved,err end
     return nil,err or "Unverified export result"
@@ -1122,7 +1126,7 @@ end
 
 --============================== duplicate protection =========================
 
-local state = loadState()
+local state = not delivery and loadState() or nil
 
 local function ledgerFor(requestId, observedCount)
     local entry = state.requests[requestId]
@@ -1249,6 +1253,7 @@ local function bridgeReady()
 end
 
 local function processCycle()
+    if not state then state=loadState() end -- load the live ledger only under ownership
     dashboard.cycleRunning = true
     publishDashboard("SCANNING", "Reading colony requests and ME inventory",
         dashboard.unresolved, dashboard.requestCount, 0, 0)
@@ -1581,8 +1586,15 @@ end
 
 local function cycleLoop()
     while true do
-        local ok, err = pcall(processCycle)
-        if not ok then
+        local ok,err
+        if writer then
+            local claimed,reason=guard.claim(writer,"ledger:colony",guard.equipment("inventory",delivery.output))
+            if claimed then ok,err=guard.run(writer,processCycle)
+            else
+                publishDashboard("ERROR",reason,{{kind="CONFIG_ERROR",name="Write safety",count=0}},0,0,0)
+            end
+        else ok,err=pcall(processCycle) end
+        if ok==false then
             local unresolved = {
                 {
                     kind = "ERROR",
@@ -1601,9 +1613,15 @@ local function cycleLoop()
     end
 end
 
-if background then cycleLoop();return end
+if background then
+    local ok,err=pcall(cycleLoop)
+    if writer then guard.finish(writer) end
+    if not ok then error(err,0) end
+    return
+end
 local restore=UI.applyPalette(display)
 local ok,err=pcall(function() parallel.waitForAny(cycleLoop,monitorLoop) end)
+if writer then guard.finish(writer) end
 pcall(UI.clear,display)
 restore()
 if not ok then printError(err) end

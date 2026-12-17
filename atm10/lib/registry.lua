@@ -1,4 +1,4 @@
-local R = {version = "0.4.1"}
+local R = {version = "0.5.0"}
 
 local function hasType(device, ...)
   for _, kind in ipairs({...}) do

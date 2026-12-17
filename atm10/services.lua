@@ -4,6 +4,7 @@ local program=shell.getRunningProgram()
 local root=fs.getDir(program)
 local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local config=dofile(fs.combine(root,"lib/config.lua"))
+local guard=dofile(fs.combine(root,"lib/write-guard.lua"))
 local station="/igs-control-data/services.json"
 local protocol="igs_services_stop"
 local modules=dofile(fs.combine(root,"lib/registry.lua")).services
@@ -13,7 +14,7 @@ if action=="stop" then
   else print("IGS services are stopped") end
   return
 elseif action=="status" then
-  if not os._igsServices then print("IGS services are stopped");return end
+  if not os._igsServices then print("IGS services are stopped") end
   for _,module in ipairs(modules) do
     local entry=UI.serviceHealth(module[1])
     if entry.present then
@@ -23,6 +24,7 @@ elseif action=="status" then
       print(module[1]..": "..entry.label.." | "..stamp..binding..detail)
     end
   end
+  for _,line in ipairs(guard.status()) do print(line) end
   return
 end
 
@@ -50,6 +52,7 @@ if action=="start" and shell.openTab then
 end
 
 local running={}
+local group=guard.group()
 local function worker(module)
   local id,relative=module[1],module[2]
   local spec=settings.services[id]
@@ -83,6 +86,7 @@ local function worker(module)
       return dofile(file)
     end,
     IGS_SERVICE=true,
+    IGS_AUTOMATION_GROUP=group,
     IGS_SERVICE_SAMPLE=publish,
     print=report,
     printError=report,
@@ -96,6 +100,7 @@ local function worker(module)
       elseif id=="colony" then run("","--service")
       else run("") end
     end)
+    guard.finishGroup(group,id)
     status.phase="fault"
     report(ok and "Exited. Retrying in 30s" or err)
     sleep(30)
@@ -105,7 +110,19 @@ end
 local function waitForStop()
   while true do
     local event=os.pullEventRaw()
-    if event==protocol or event=="terminate" then return end
+    if event==protocol or event=="terminate" then
+      group.closing=true
+      if event==protocol and guard.inFlight(group) then
+        -- Allow an already-started write to finish. No new cycle can acquire.
+        local deadline=os.startTimer(5)
+        while guard.inFlight(group) do
+          local nextEvent,id=os.pullEventRaw()
+          if nextEvent=="terminate" or (nextEvent=="timer" and id==deadline) then break end
+        end
+        os.cancelTimer(deadline)
+      end
+      return
+    end
   end
 end
 
@@ -127,5 +144,7 @@ end
 os._igsServices=running
 print("IGS services running")
 local ok,err=pcall(parallel.waitForAny,table.unpack(tasks))
+-- An interrupted, still-running Lua write is not known to have failed safely.
+guard.finishGroup(group)
 os._igsServices=nil
 if not ok then error(err,0) end

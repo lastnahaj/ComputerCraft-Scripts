@@ -7,7 +7,10 @@ local UI = dofile(fs.combine(root,"lib/panel.lua"))
 local screen = UI.open(name)
 local cfgPath, mediaPath = "/igs-control-data/media.json", "/igs-control-data/media"
 local volume, selection = 0.75, 1
-local tracks, speakers, pending, hit = {}, {}, {}, {}
+local tracks, visible, byId, speakers, pending, hit = {}, {}, {}, {}, {}, {}
+local queue, queueSelection, runIndex = {}, 1, nil
+local view, query, draft, symbols = "catalog", "", nil, false
+local queueLimit, searchLimit, requestLimit = 16, 64, 4
 local report, active, running = "", nil, true
 local speakerProblem
 local sampleChunk, byteLimit = 12000, 16*1024*1024 -- 96,000 samples / 2s
@@ -20,6 +23,18 @@ end
 local function url(s, ext)
   if type(s)=="string" and #s<=512 and not s:find("[%c%s]") and ends(s,ext)
       and s:match("^https://[%w%-]+[.%w%-]*/[^?#]+$") then return s end
+end
+
+local function limitSelection(index, total)
+  return math.max(1,math.min(index,total))
+end
+local function filter()
+  local needle=query:lower()
+  visible={}
+  for _, t in ipairs(tracks) do
+    if needle=="" or t.title:lower():find(needle,1,true) then visible[#visible+1]=t end
+  end
+  selection=limitSelection(selection,#visible)
 end
 
 local function catalog()
@@ -82,13 +97,15 @@ local function catalog()
     table.sort(speakers)
   end
   if speakerProblem then report=speakerProblem end
-  tracks = {}
+  tracks,byId = {},{}
   local known = {}
   local function add(t)
     if #tracks>=200 then return end
     if not t.audioPath and not t.videoPath and not t.audioUrl and not t.videoUrl then return end
     if t.audioPath then known[t.audioPath]=true end
     if t.videoPath then known[t.videoPath]=true end
+    t.id=table.concat({t.title,t.audioPath or "",t.videoPath or "",t.audioUrl or "",t.videoUrl or ""},"\0")
+    byId[t.id]=byId[t.id] or t
     tracks[#tracks+1]=t
   end
   if type(settings.tracks)=="table" then
@@ -118,7 +135,16 @@ local function catalog()
       end
     end
   end
-  selection=math.max(1,math.min(selection,#tracks))
+  filter()
+  -- Do not let a removed/replaced catalog slot silently become another queued title.
+  local kept={}
+  for _, id in ipairs(queue) do if byId[id] then kept[#kept+1]=id end end
+  if #kept~=#queue then
+    queue=kept
+    local note="Removed missing queue items"
+    report=report~="" and (report.." | "..note) or note
+  end
+  queueSelection=limitSelection(queueSelection,#queue)
 end
 
 local function stop(message)
@@ -126,15 +152,13 @@ local function stop(message)
   active=nil
   if s then
     close(s.audio);close(s.video)
+    if s.request and pending[s.request] then pending[s.request].s=nil end
     if s.timer then os.cancelTimer(s.timer) end
     for n in pairs(s.owned) do pcall(peripheral.call,n,"stop") end
   end
   report=message or ""
 end
 
-local function controls()
-  return {{"<","prev"},{">","next"},{"PLAY","play"},{"SCAN","scan"},{"BACK","back"}}
-end
 local codes = "0123456789abcdef"
 local palette = {0xf0f0f0,0xf2b233,0xe57fd8,0x99b2f2,0xdede6c,0x7fcc19,0xf2b2cc,0x4c4c4c,
   0x999999,0x4c99b2,0xb266e5,0x3366cc,0x7f664c,0x57a64e,0xcc4c4c,0x111111}
@@ -175,38 +199,80 @@ local function endPlayback(message)
   restoreMoviePalette(active)
   stop(message)
 end
+local function label(t)
+  local class=(t.videoPath or t.videoUrl) and "Film" or "Music"
+  local source=(t.videoPath or t.audioPath) and "" or " [net]"
+  return class.." | "..t.title..source
+end
+
+local function drawSearch(w,h)
+  UI.band(screen,2,"Title: "..draft:sub(-math.max(1,w-7)).."_",colors.white,colors.blue)
+  local rows=symbols and {"1234567890","-_.&'+!,","()[]?/"} or {"qwertyuiop","asdfghjkl","zxcvbnm"}
+  for row, chars in ipairs(rows) do
+    for col=1,#chars do
+      local l=math.floor((col-1)*w/#chars)+1
+      local r=math.floor(col*w/#chars)
+      local ch=chars:sub(col,col)
+      UI.button(screen,hit,l,row+2,r-l+1,ch,{text=ch})
+    end
+  end
+  UI.footer(screen,hit,{{"ALT","symbols"},{"SPC","space"},{"DEL","erase"},{"CLR","clear_query"},{"OK","apply"},{"BACK","cancel"}})
+end
+
 local function draw(full)
   hit={}
   local w,h=screen.getSize()
   if not active or full then UI.clear(screen) end
-  UI.title(screen,"Media Room")
+  UI.title(screen,view=="queue" and "Media Room | Queue" or "Media Room")
   if w<25 or h<6 then UI.band(screen,2,"Use a larger display",colors.orange);return end
+  if draft~=nil then drawSearch(w,h);return end
   if active then
     local s=active
     local mode=s.ready and (s.video and (s.audioOff and "SILENT MOVIE" or "MOVIE") or "AUDIO") or "OPENING"
-    UI.band(screen,2,mode.." | "..s.track.title,colors.cyan,colors.gray)
+    local queueTag=runIndex and (" Q%d/%d"):format(runIndex,#queue) or ""
+    UI.band(screen,2,mode..queueTag.." | "..s.track.title,colors.cyan,colors.gray)
     if s.videoData then frame(s.videoData,s)
     elseif h>5 then
       UI.band(screen,3,("Volume %d%% | %d speaker(s)"):format(math.floor(volume*100),#speakers),colors.lightGray)
       UI.band(screen,4,"Local files are preferred",colors.lightGray)
     end
-    UI.footer(screen,hit,{{"- VOL","lower"},{"+ VOL","raise"},{"STOP","stop"},{"BACK","back"}})
+    if runIndex then
+      UI.footer(screen,hit,{{"<Q","queue_prev"},{">Q","queue_next"},{"-V","lower"},{"+V","raise"},{"STOP","stop"},{"BACK","back"}})
+    else
+      UI.footer(screen,hit,{{"- VOL","lower"},{"+ VOL","raise"},{"STOP","stop"},{"BACK","back"}})
+    end
   else
-    UI.band(screen,2, report~="" and report or (#tracks.." media | "..#speakers.." speakers"),colors.cyan,colors.gray)
-    local count=h-3
-    local offset=math.floor((selection-1)/count)*count
+    local inQueue=view=="queue"
+    local selected=inQueue and queueSelection or selection
+    local summary
+    if inQueue then summary=("%d/%d queued | Start here"):format(#queue,queueLimit)
+    elseif query~="" then summary=("%d/%d | Find: %s"):format(#visible,#tracks,query)
+    else summary=("%d media | %d speakers"):format(#tracks,#speakers) end
+    UI.band(screen,2,report~="" and report or summary,colors.cyan,colors.gray)
+    local count=h-4
+    local offset=math.floor((selected-1)/count)*count
     for row=1,count do
       local i=offset+row
-      local t=tracks[i]
+      local t=inQueue and byId[queue[i]] or (not inQueue and visible[i])
       if t then
-        local class=(t.videoPath or t.videoUrl) and "Film" or "Music"
-        local source=(t.videoPath or t.audioPath) and "" or " [net]"
-        UI.menuRow(screen,hit,1,row+2,w,class.." | "..t.title..source,{play=i},i==selection)
+        if inQueue then
+          UI.menuRow(screen,hit,1,row+2,w,i..". "..label(t),{pickQueue=i},i==selected)
+        else
+          UI.menuRow(screen,hit,1,row+2,w-3,label(t),{play=i},i==selected)
+          UI.button(screen,hit,w-2,row+2,3,"+",{add=i})
+        end
       elseif row==1 then
-        UI.line(screen,3,"Add files to media folder",colors.lightGray)
+        local hint=inQueue and "Queue is empty" or (query~="" and "No titles match" or "Add files to media folder")
+        UI.line(screen,3,hint,colors.lightGray)
       end
     end
-    UI.footer(screen,hit,controls())
+    if inQueue then
+      UI.footer(screen,hit,{{"REMOVE","queue_remove"},{"CLEAR","queue_clear"}},h-1)
+      UI.footer(screen,hit,{{"<","prev"},{">","next"},{"START","start_queue"},{"BACK","back"}})
+    else
+      UI.footer(screen,hit,{{"+ QUEUE","add"},{"QUEUE "..#queue,"queue"},{"SCAN","scan"}},h-1)
+      UI.footer(screen,hit,{{"<","prev"},{">","next"},{"PLAY","play"},{"FIND","find"},{"BACK","back"}})
+    end
   end
 end
 
@@ -269,6 +335,7 @@ local function fillAudio(s, signal)
   if next(s.wait)==nil then s.chunk=nil end
 end
 
+local finishCurrent
 local function advance()
   local s=active
   if not s.ready then return end
@@ -287,11 +354,11 @@ local function advance()
       s.index=i-1
     elseif i>s.index+6 then i=s.index+6 end
     while s.index<i do s.videoData=mediaRead(s,s.w*s.h*2);s.index=s.index+1 end
-    if elapsed>=s.count/s.fps then endPlayback("Movie finished");draw(true);return end
+    if elapsed>=s.count/s.fps then finishCurrent("Movie finished");return end
   elseif not s.video and not s.audio then
     local last=0
     for _, finish in pairs(s.untilAt) do last=math.max(last,finish) end
-    if now()>=last then endPlayback("Audio finished");draw(true);return end
+    if now()>=last then finishCurrent("Audio finished");return end
   end
   if active==s then
     s.timer=os.startTimer(s.video and (1/s.fps) or 0.25)
@@ -302,12 +369,14 @@ local function start(s)
   if not s.video and not s.audio then error("Nothing to play",0) end
   if s.video then readVideoHeader(s);applyMoviePalette(s) end
   if not s.audio then
+    s.audioOff=s.video~=nil
     s.started=now()
   else
     s.decoder=require("cc.audio.dfpwm").make_decoder()
     fillAudio(s)
     if not s.audio and not s.started then
       if not s.video then error("Audio file is empty",0) end
+      s.audioOff=true
       s.started=now()
     end
   end
@@ -330,10 +399,14 @@ local function openNext(s)
     if not s[source.kind] and source.url then
       if not http or not http.request then error("HTTP disabled; use a local copy",0) end
       if pending[source.url] then error("Wait for the previous request to finish",0) end
+      local count=0
+      for _ in pairs(pending) do count=count+1 end
+      if count>=requestLimit then error("Wait for pending media requests",0) end
       local ok,err=http.request{url=source.url,binary=true,redirect=false,timeout=8}
       if not ok then
         if source.kind=="video" or not s.video then error("Media request failed; use a local copy: "..tostring(err),0) end
       else
+        s.request=source.url
         pending[source.url]={s=s,kind=source.kind};return
       end
     end
@@ -341,11 +414,8 @@ local function openNext(s)
   start(s)
 end
 
-local function play(i)
-  local t=tracks[i]
-  if not t then return end
+local function playTrack(t)
   endPlayback()
-  selection=i
   local s={track=t,sources={},owned={},blocked={},untilAt={},speakers=speakers,bytes=0}
   active=s
   if t.videoPath or t.videoUrl then s.sources[#s.sources+1]={kind="video",path=t.videoPath,url=t.videoUrl} end
@@ -361,6 +431,61 @@ local function play(i)
   openNext(s)
 end
 
+local function abort(message)
+  runIndex=nil
+  endPlayback(message)
+end
+
+local function playCatalog(i)
+  local t=visible[i]
+  if not t then return end
+  selection=i
+  runIndex=nil
+  playTrack(t)
+end
+
+local function playQueued(i)
+  local t=byId[queue[i]]
+  if not t then abort("Queue item is unavailable");return end
+  runIndex,queueSelection=i,i
+  playTrack(t)
+end
+
+finishCurrent=function(message)
+  if runIndex and queue[runIndex+1] then playQueued(runIndex+1)
+  else abort(runIndex and "Queue finished" or message) end
+  draw(true)
+end
+
+local function addToQueue(i)
+  local t=visible[i]
+  if not t then report="No title selected";return end
+  selection=i
+  for _, id in ipairs(queue) do
+    if id==t.id then report="Already queued: "..t.title;return end
+  end
+  if #queue>=queueLimit then report=("Queue is full (%d)"):format(queueLimit);return end
+  queue[#queue+1]=t.id
+  report="Queued: "..t.title
+end
+
+local function searchAction(action)
+  if type(action)=="table" then
+    draft=(draft..action.text:gsub("%c","")):sub(1,searchLimit)
+  elseif action=="symbols" then symbols=not symbols
+  elseif action=="space" then draft=(draft.." "):sub(1,searchLimit)
+  elseif action=="erase" then draft=draft:sub(1,-2)
+  elseif action=="clear_query" then draft=""
+  elseif action=="cancel" then draft=nil
+  elseif action=="apply" then
+    query=draft:match("^%s*(.-)%s*$")
+    draft=nil
+    selection=1
+    report=""
+    filter()
+  end
+end
+
 local function event(e,a,b,c)
   if e=="terminate" or e=="peripheral_detach" and name and a==name then running=false;return end
   if e=="http_success" or e=="http_failure" then
@@ -368,7 +493,8 @@ local function event(e,a,b,c)
     if req then
       pending[a]=nil
       local response=e=="http_success" and b or c
-      if active~=req.s then close(response);return end
+      if not req.s or active~=req.s then close(response);return end
+      active.request=nil
       if e=="http_success" and response.getResponseCode()==200 then
         active[req.kind]=response
       else
@@ -387,7 +513,13 @@ local function event(e,a,b,c)
         if n==a then error("Speaker disconnected; reconnect and scan",0) end
       end
     end
-    if e=="timer" and a==active.timer then advance();if active and active.video then draw(false) end;return end
+    if e=="timer" and a==active.timer then
+      local current=active
+      active.timer=nil
+      advance()
+      if active==current and current.video then draw(false) end
+      return
+    end
   end
   if e=="disk" or e=="disk_eject" or e=="peripheral" or e=="peripheral_detach" then
     if not active then catalog();draw(true) end
@@ -397,24 +529,62 @@ local function event(e,a,b,c)
   local action
   if (name and e=="monitor_touch" and a==name) or (not name and e=="mouse_click") then
     action=UI.hit(hit,b,c)
+  elseif draft~=nil then
+    if (e=="char" or e=="paste") and type(a)=="string" then action={text=a:sub(1,searchLimit)}
+    elseif e=="key" then
+      if a==keys.enter then action="apply"
+      elseif a==keys.escape then action="cancel"
+      elseif a==keys.backspace then action="erase" end
+    end
   elseif e=="key" then
     if a==keys.q then action="back"
     elseif a==keys.up then action="prev"
     elseif a==keys.down then action="next"
-    elseif a==keys.enter then action="play"
+    elseif a==keys.enter then action=view=="queue" and "start_queue" or "play"
     elseif a==keys.space then action="stop"
-    elseif a==keys.r then action="scan" end
+    elseif a==keys.r then action="scan"
+    elseif a==keys.tab then action="find"
+    elseif a==keys.a then action="add"
+    elseif a==keys.e then action="queue"
+    elseif a==keys.delete then action="queue_remove"
+    elseif a==keys.left then action="queue_prev"
+    elseif a==keys.right then action="queue_next" end
   end
-  if action=="back" then running=false
-  elseif action=="stop" and active then endPlayback("Playback stopped")
+  if draft~=nil then
+    if action then searchAction(action);draw(true) end
+    return
+  end
+  if action=="back" then
+    if view=="queue" and not active then view="catalog";report="" else running=false end
+  elseif action=="stop" and active then abort("Playback stopped")
   elseif action=="lower" then volume=math.max(0,volume-0.1)
   elseif action=="raise" then volume=math.min(1,volume+0.1)
+  elseif active and runIndex and action=="queue_prev" then
+    if runIndex>1 then playQueued(runIndex-1) end
+  elseif active and runIndex and action=="queue_next" then
+    if queue[runIndex+1] then playQueued(runIndex+1) else abort("Queue finished") end
   elseif not active then
-    if action=="prev" then selection=math.max(1,selection-1)
-    elseif action=="next" then selection=math.min(math.max(1,#tracks),selection+1)
-    elseif action=="scan" then catalog()
-    elseif action=="play" then play(selection)
-    elseif type(action)=="table" then play(action.play) end
+    local delta=action=="prev" and -1 or (action=="next" and 1 or 0)
+    if action=="scan" then catalog()
+    elseif action=="queue" then view="queue";report=""
+    elseif view=="queue" then
+      if delta~=0 then queueSelection=limitSelection(queueSelection+delta,#queue);report=""
+      elseif action=="start_queue" then
+        if #queue>0 then playQueued(queueSelection) else report="Queue is empty" end
+      elseif action=="queue_remove" and queue[queueSelection] then
+        table.remove(queue,queueSelection)
+        queueSelection=limitSelection(queueSelection,#queue)
+        report="Removed selected title"
+      elseif action=="queue_clear" then queue={};queueSelection=1;report="Queue cleared"
+      elseif type(action)=="table" and action.pickQueue then queueSelection=action.pickQueue;report="" end
+    elseif delta~=0 then selection=limitSelection(selection+delta,#visible);report=""
+    elseif action=="find" then draft=query;symbols=false
+    elseif action=="play" then playCatalog(selection)
+    elseif action=="add" then addToQueue(selection)
+    elseif type(action)=="table" then
+      if action.add then addToQueue(action.add)
+      elseif action.play then playCatalog(action.play) end
+    end
   end
   if action then draw(true) end
 end
@@ -424,7 +594,7 @@ local ok,err=pcall(function()
   while running do
     local evt={os.pullEventRaw()}
     local success,problem=pcall(event,table.unpack(evt,1,4))
-    if not success then endPlayback(tostring(problem));draw(true) end
+    if not success then abort(tostring(problem));draw(true) end
   end
 end)
 endPlayback()
