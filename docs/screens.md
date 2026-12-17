@@ -2,6 +2,8 @@
 
 Copyright © 2026 Infinite Gaming Servers. By LastNahaj.
 
+[Current v0.5.0 screenshots are in the application gallery.](previews/README.md)
+
 **Rendered from Control Suite v0.4.0 output with sample data.** The published PNGs use the real Lua terminal grids and an alternate documentation font. They are not in-world screenshots or records of live machine activity.
 
 [Open the three-screen workflow sheet](../assets/control-suite-workflows.png). On a small display, open the relevant image on its own rather than trying to read every label in the sheet.

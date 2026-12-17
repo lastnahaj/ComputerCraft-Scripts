@@ -1,19 +1,19 @@
 # IGS Control Suite
 
-[![Control Suite compact launcher rendered from terminal output with sample data](assets/control-suite.png)](docs/screens.md)
+[![Control Suite Launcher Ready filter shown with sample data](docs/previews/launcher-ready-wide.png)](docs/previews/README.md)
 
 A factory console for All the Mods 10. See what's connected, then add the panels and automation you need. Control Suite runs on CC:Tweaked computers and Advanced Monitors, without an extra Minecraft client mod.
 
-[Program reference](docs/module-reference.md) · [Factory setup](docs/factory.md) · [Coverage](docs/coverage.md) · [Media Room](docs/media.md) · [Terminal captures](docs/screens.md) · [Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
+[Program reference](docs/module-reference.md) · [Find apps](docs/launcher-discovery.md) · [Factory setup](docs/factory.md) · [Coverage](docs/coverage.md) · [Media Room](docs/media.md) · [Terminal captures](docs/previews/README.md) · [Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
 
 ## Get running
 
-Download the installer for [v0.4.1](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.4.1). Use the matching release; older tags can't install later modules. Before updating, stop running apps and services and back up `/igs-control-data`, `/igs-control` and any IGS startup entry.
+Download the installer for [v0.5.0](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.5.0). Use the matching release; older tags can't install later modules. Before updating, stop running apps and services and back up `/igs-control-data`, `/igs-control` and any IGS startup entry.
 
 On the computer terminal with CC:Tweaked HTTP enabled:
 
 ~~~text
-wget https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.4.1/install.lua igs-install.lua
+wget https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.5.0/install.lua igs-install.lua
 igs-install.lua
 ~~~
 
@@ -37,7 +37,7 @@ The installer only fetches its fixed source revision. It does not start a servic
 <details>
 <summary>Launcher controls</summary>
 
-Select a category with **Tab** or a touch. Use the arrow keys and **Enter** or tap an app. Use **+**, **`*`** or **F** to manage favorites. Select an unavailable module to see what it requires.
+Select a category with **Tab** or a touch. Use the arrow keys and **Enter** or tap an app. Use **+**, **`*`** or **F** to manage favorites. Press **/** or tap **FIND** to search, and use **READY** to show only apps with the required advertised capabilities. Select an unavailable module for its reason. [Launcher controls and compact displays](docs/launcher-discovery.md).
 
 </details>
 
@@ -45,9 +45,9 @@ Select a category with **Tab** or a touch. Use the arrow keys and **Enter** or t
 
 **Coverage → Services** separates configured settings from the actual worker status and its last sample. It doesn't start a worker. Press **S** or tap the mode button. It shows the next mode: **REVIEW**, **GENERIC**, **SERVICES**, then **ALL**. An enabled setting can have a missing or stale worker; a running worker can still be in Preview.
 
-Crafting and item-transfer apps are experimental and start in preview unless your existing configuration already enables writes. Verify each source, recipe and destination before changing that setting. Keep the Orb and Colony ledgers, and reconcile any pending transfer before trying again. Chat Box notifications and startup services are separate opt-ins.
+[Local writer ownership](docs/write-safety.md) prevents cooperating apps on one computer from using the same write resources. Check `igs-control/services.lua status` to see who owns a resource. Crafting and item-transfer apps are experimental and start in preview unless your existing configuration already enables writes. Verify each source, recipe and destination before changing that setting. Keep the Orb and Colony ledgers, and reconcile any pending transfer before trying again. Chat Box notifications and startup services are separate opt-ins.
 
-Media Room plays small IGSV1 clips and DFPWM audio. Copy media you can lawfully use, or the optional synthetic [Playback Test](samples/README.md) from the matching release. Omit `speakers` to discover speakers. An explicit empty list, `null`, invalid list or list with no connected speakers stays silent instead of playing through other devices. A valid movie can keep playing silently. Detected endpoints do not mean an audience heard sound.
+Media Room plays small IGSV1 clips and DFPWM audio. Search titles and build a queue of up to 16 entries; it plays only when you explicitly start it, and nothing auto-plays on startup. Copy media you can lawfully use, or the optional synthetic [Playback Test](samples/README.md) from the matching release. Omit `speakers` to discover speakers. An explicit empty list, `null`, invalid list or list with no connected speakers stays silent instead of playing through other devices. A valid movie can keep playing silently. Detected endpoints do not mean an audience heard sound.
 
 ## Update without losing state
 
@@ -57,7 +57,7 @@ Pack reference: Minecraft **1.21.1**, NeoForge **21.1.268**, ATM10 **8.7**. The 
 
 Factory History supports optional [fluid and chemical flow channels](docs/factory.md#factory-history) on compatible Advanced Peripherals detectors. It preserves measured zeroes without treating missing data as zero or a stalled line.
 
-The image shows the compact v0.4.0 launcher, rendered from Control Suite output with sample data. It is not an in-world screenshot. [Open the wide layout and the three-screen workflow gallery](docs/screens.md).
+The image shows real v0.5.0 Launcher output with fixture devices, not an in-world screenshot. [See the compact Launcher, Media Room queue and individual Worksite panels](docs/previews/README.md).
 
 [Changelog](atm10/CHANGELOG.md) · [SCADA setup](docs/scada.md) · [Upstream credits and licenses](atm10/UPSTREAM-AUDIT.md)
 

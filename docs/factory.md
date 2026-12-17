@@ -93,6 +93,8 @@ A turtle is marked offline after 35 seconds without a report. Use a trusted netw
 
 ## Background services
 
+See [Local automation write ownership](write-safety.md) for same-computer conflict handling, safe handover and interrupted writes.
+
 Run `igs-control/setup.lua services` and edit `/igs-control-data/services.json`. Enable the runner and each service you want. Restock requires a bridge name in this file. The individual module configurations still determine whether an automation service can move items.
 
 | Command | Use |

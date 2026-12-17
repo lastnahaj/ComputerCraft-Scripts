@@ -33,6 +33,10 @@ $craftos = "C:\Program Files\CraftOS-PC\CraftOS-PC_console.exe" # Adjust to the 
 
 The smoke test uses real CraftOS file, JSON, shell, and terminal APIs. It checks omitted versus explicit-null media settings against the real ROM JSON parser using isolated speaker callbacks. It installs the suite from the read-only mount, creates an example config, verifies that a second setup leaves the edited file intact, runs the launcher, edits an alert, exercises service startup and exit, then updates and rolls back. Look for `IGS_SMOKE_PASS`. Append `--args download` to exercise HTTP downloads from the published installer revision.
 
+### Launcher, media queue and write ownership
+
+Use separate fresh CraftOS-PC data directories and the same read-only source mount for `tests/launcher-discovery.lua`, `tests/media-queue-craftos.lua` and `tests/automation-ownership-craftos.lua`. Look for `IGS_LAUNCHER_DISCOVERY_CRAFTOS_PASS`, `IGS_MEDIA_QUEUE_PASS` and `IGS_AUTOMATION_OWNERSHIP_PASS`. The launcher validates narrow and wide shell dispatch. The media fixture runs explicit queued playback using sample files and mocked audio/HTTP. The write fixture runs actual Launcher and supervisor lifecycles with synthetic peripherals, including same-resource conflicts, independent bridges, shared Orb/Colony output, and interrupted-write quarantine. None connects to a live server.
+
 ## Media fixtures
 
 The independent host tests can run `lua5.2 tests/media.lua "samples/IGS Playback Test.igsv" "samples/IGS Playback Test.dfpwm"` with a mocked decoder. The release verification should additionally supply the actual upstream ROM paths through `IGS_REAL_DFPWM` and `IGS_REAL_EXPECT`, using the versions below. The ROM implementations are test inputs only; neither is vendored.
@@ -59,4 +63,4 @@ Use a disposable world with the server's mod versions. Record the result for eac
 
 ## Maintainer release gate
 
-Test the exact Git archive from a single commit. The tagged release workflow accepts only an annotated release tag with one `IGS_ARCHIVE_SHA256: <64-digit SHA-256>` line. The digest is for the archive that passed the complete release checks, not an individual script. The workflow refuses to publish if its generated ZIP differs; compare bytes and resolve packaging differences before publishing instead of changing the recorded digest without retesting. The beta tag and its installer remain independent. The v0.4.0 archive includes only the active raster previews; historical image and tag paths are unchanged in the repository.
+Test the exact Git archive from a single commit. The tagged release workflow accepts only an annotated release tag with one `IGS_ARCHIVE_SHA256: <64-digit SHA-256>` line. The digest is for the archive that passed the complete release checks, not an individual script. The workflow refuses to publish if its generated ZIP differs; compare bytes and resolve packaging differences before publishing instead of changing the recorded digest without retesting. The beta tag and its installer remain independent. The release archive includes the historical v0.4.0 fixture previews and the current raster guides in `docs/previews/`. Historical image and tag paths are unchanged.

@@ -1,5 +1,5 @@
 -- IGS Control Suite | pinned installer, no executable remote manifest
-local revision="219cea5839268e6b9632214fea9b3e843664c7c2"
+local revision="c7ee2f65259df1b89bdb47dc3c4b7985d10789f5"
 local base="https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/"..revision.."/atm10/"
 local target="/igs-control"
 local stage="/igs-control.stage"
@@ -43,6 +43,7 @@ local files={
   "lib/registry.lua",
   "lib/state.lua",
   "lib/storage.lua",
+  "lib/write-guard.lua",
   "media.lua",
   "orb-automation.lua",
   "orb.example.json",

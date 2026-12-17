@@ -2,7 +2,7 @@
 
 Copyright © 2026 Infinite Gaming Servers. By LastNahaj. Individual upstream licenses and attribution are retained beside the relevant adaptations.
 
-Version **0.4.1** exposes **27** Launcher entries, including five marked additions to beta. Install the matched v0.4.1 build; the historical beta installer does not include those five. This reference records shipped behavior, not blanket certification of every ATM10 peripheral. Match the actual types and methods under Diagnostics before assuming a reader is available.
+Version **0.5.0** exposes **27** Launcher entries, including five marked additions to beta. Install the matched v0.5.0 build; the historical beta installer does not include those five. This reference records shipped behavior, not blanket certification of every ATM10 peripheral. Match the actual types and methods under Diagnostics before assuming a reader is available.
 
 **Key:** Read only means no item transfer or machine controls. Local files means the app can persist data on the ComputerCraft computer. External output means player chat, rednet, speaker playback or a configured HTTPS fetch. Preview means a configured write feature exists but is not active by default.
 
@@ -51,7 +51,7 @@ Version **0.4.1** exposes **27** Launcher entries, including five marked additio
 
 | Launcher item | Script | What you can do | Requirements and effects |
 |---|---|---|---|
-| **IGS Media Room** · New in 0.4 | `media.lua [monitor]` | Play local IGSV1 movies with optional DFPWM audio or standalone DFPWM tracks. Browse and play, adjust volume, scan for files/devices or stop using touch or keyboard controls. | Movies require a color display that fits the exported dimensions plus controls (26×12 for the bundled sample). Audio requires a reachable allowed speaker. Local files first. Optional authorized direct HTTPS media URLs; no caching or arbitrary Lua downloads. Audible playback is an external output. No YouTube/MP4 input, Smart Glasses or pocket control. |
+| **IGS Media Room** · New in 0.4 | `media.lua [monitor]` | Play local IGSV1 movies with optional DFPWM audio or standalone DFPWM tracks. Search titles, play one item or explicitly start a bounded session queue, adjust volume, scan for files/devices or stop using touch or keyboard controls. | Movies require a color display that fits the exported dimensions plus controls (26×12 for the bundled sample). Audio requires a reachable allowed speaker. Local files first. Optional authorized direct HTTPS media URLs; no caching or arbitrary Lua downloads. Audible playback is an external output. No YouTube/MP4 input, Smart Glasses or pocket control. |
 
 ## Other supported command entry points
 
@@ -60,11 +60,11 @@ These are not all launcher cards. Direct launches come from the same installed v
 | Command | What changes | Use |
 |---|---|---|
 | `install.lua` | Installs or updates the files pinned to this version using HTTP; `rollback` restores a saved previous program directory. | Use the official tagged installer and review incompatibility warnings; keep the persistent data directory outside installed app files. |
-| `launcher.lua [monitor]` | Runs the menu; remembers its display/preferences locally. | Open a category or use a compact numbered list on a small monitor. Diagnostics tells you whether the desired device is visible. |
+| `launcher.lua [monitor]` | Runs the menu; remembers its display/preferences locally. | [Search and filter apps](launcher-discovery.md), open a category or use a compact numbered list on a small monitor. Diagnostics tells you whether the desired device is visible. |
 | `setup.lua [module]` | Copies a packaged example to `/igs-control-data` if the target is absent. | Use `setup.lua restock`, `setup.lua fluids` or another listed template. No active automation is enabled just by copying an example. |
 | `setup.lua edit alerts` / `alert-settings.lua` | Edits local alert rules and Chat Box options. | Choose actual device names and a valid private recipient before enabling messages. |
 | `setup.lua boot` | Creates one `/startup/igs-services.lua` if absent. | Opt-in startup. The services and individual write settings still govern behavior after boot. Remove just this entry to stop future auto-start. |
-| `services.lua start / headless / status / stop` | Runs only configured alert/history/restock/Orb/colony services. Some module configurations also permit external writes. | `start` can use an Advanced Computer tab; `headless` is for a dedicated computer. Restart after editing services. Preserve local logs and in-flight batch data. |
+| `services.lua start / headless / status / stop` | Runs only configured alert/history/restock/Orb/colony services. Some module configurations also permit external writes. | `start` can use an Advanced Computer tab; `headless` is for a dedicated computer. Restart after editing services. Use status to check [local write ownership](write-safety.md), and preserve local logs and in-flight batch data. |
 | `fleet/agent.lua <receiver computer ID> <modem> [job file]` | Sends fuel/slot/progress telemetry over configured rednet; does not read instructions from the monitor. | Run on an existing turtle alongside its job. A job may update the optional local JSON progress file. |
 | `worksite.lua [monitor]` · New in 0.4 | Same read-only Worksite script, without locking to a reader category. | Cycle available Digital Miner, detector and sensor devices. Compatible direct `miner`, `flow` and `sensors` arguments allow explicit categories. |
 | `tools/media_encode.py` · new source utility | Converts local authorized audio/video to IGSV1 and DFPWM files on a normal computer. | Python 3.9+ and FFmpeg/ffprobe 5.1+ with DFPWM encoding. Not a CraftOS command or a streaming downloader. |
