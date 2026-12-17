@@ -1,20 +1,25 @@
 <p align="center">
-  <img src="assets/hero.svg" alt="IGS Control Suite — Monitor. Automate. Control." width="100%">
+  <img src="assets/cc-control-suite.png" width="100%" alt="Infinite Gaming Servers Control Suite, with a brushed-metal industrial console on charcoal.">
 </p>
 
-# IGS Control Suite
+<div align="center">
 
-**A factory console for All the Mods 10.** See where power is going, keep your storage stocked, and catch problems before they stall a production line. Run it on a CC: Tweaked computer, an Advanced Monitor, or a monitor wall.
+# Control Suite for ComputerCraft
 
-[**Quick install**](#quick-install) · [**Configure your factory**](docs/factory.md) · [**Connect SCADA**](docs/scada.md) · [**Releases**](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
+**A factory dashboard for All the Mods 10.**
 
-| Monitor | Automate | Keep watch |
-| :--- | :--- | :--- |
-| Energy, tanks, storage, Create stations, and reactors | Restock AE2 or Refined Storage, queue Powah Orb recipes, and route colony deliveries | Run alerts and history in the background. Check Turtle Fleet status and SCADA alarm signals. |
+Watch your machines, find problems, and preview automation from one CC: Tweaked computer.
+
+[Install](#quick-install) · [Find an app](#find-an-app) · [Run background services](#background-services) · [Troubleshoot](#troubleshoot) · [Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
+
+</div>
+
+> [!NOTE]
+> **Public install: 0.3.0 Beta 1.** Reference: **ATM10 · Minecraft 1.21.1 · NeoForge 21.1.268 · CC: Tweaked 1.120.2 · Advanced Peripherals 0.8.2a**. Not every dashboard requires Advanced Peripherals. Live mod peripherals were not verified by the automated tests. [What was tested](docs/validation.md)
 
 ## Quick install
 
-On a CC: Tweaked computer with HTTP enabled, run:
+Use a spare CC: Tweaked computer first. Enable HTTP on the server and use the **tagged** installer, not a moving branch.
 
 ```text
 wget https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/v0.3.0-beta.1/install.lua igs-install.lua
@@ -22,47 +27,87 @@ igs-install.lua
 igs-control/launcher.lua
 ```
 
-1. **Connect your gear.** Attach a wired modem to each peripheral and enable access. Open **Diagnostics** to see the names your computer can reach.
-2. **Pick a display.** Run `igs-control/launcher.lua monitor_0` with your monitor's actual name. A directly attached monitor may be named after its side, such as `right`.
-3. **Configure a module.** Run `igs-control/setup.lua` for available templates. For example, `igs-control/setup.lua restock` creates a preview configuration under `/igs-control-data`.
+1. Wire the peripherals to your computer. Turn each wired modem on after attaching it. The launcher also works on the computer’s own terminal.
+2. Open **Diagnostics** to see connected devices and their exact names. For a monitor named `top`, run `igs-control/launcher.lua top`. For a directly attached monitor, use its side name, such as `right`.
+3. Open an app. If a module is unavailable, select it to see the required device or method. Use `igs-control/setup.lua` to list configuration templates.
+4. Start with monitoring. For a writing module, confirm the device, targets, and preview output before enabling it in its own config.
 
-> [!NOTE]
-> **0.3.0 Beta 1** targets ATM10 on Minecraft 1.21.1. Lua CI and CraftOS installer tests cover the build. In-world checks for live mod peripherals remain open. Item-moving modules start in preview. [Compatibility and validation](docs/validation.md)
+## Find an app
 
-## Find the right module
+| Area | Launcher entries | What they do |
+| :--- | :--- | :--- |
+| **System Tools** | Control Center, Diagnostics, Factory Alerts, Turtle Fleet | Summarize device health, inspect peripheral capabilities, track threshold alerts, and see turtle reports. |
+| **Energy** | Energy, Powah, Mekanism, Factory History | Read power, storage and supported machine telemetry; keep a history of configured readings. |
+| **Storage** | Storage, Storage / AE2, Fluid Inventory | Browse supported storage bridges, open a dedicated AE2 view, or read tank contents and configured low levels. |
+| **Automation** | Stockpile, Stockpile Restock, Colony, Powah Orb Automation | Preview targets, request supported storage crafts, stage configured colony deliveries, or run configured Orb recipes. |
+| **Resource Production** | Powah / Orb Inventory, Apiary / Output, Inventory, Create | Inspect exposed inventory contents and supported Create stations and gauges. |
+| **Reactors** | Mekanism SCADA, Reactor, Draconic | View Mekanism relay alarms, Extreme Reactors readings, or Draconic reactor telemetry. |
 
-| I want to… | Open |
+> [!IMPORTANT]
+> **Preview before writing.** Automation can move items or request crafts when explicitly enabled. Use one restocker per storage network and keep its settings under `/igs-control-data`. The Mekanism SCADA view reads relay signals; it is **not** a reactor control panel. [Factory setup](docs/factory.md) · [SCADA wiring](docs/scada.md)
+
+<details>
+<summary><strong>Launcher controls</strong></summary>
+
+Tap a category or press <kbd>Tab</kbd>. Tap an app, or use the arrow keys and <kbd>Enter</kbd>. Use <kbd>+</kbd>, <kbd>*</kbd>, or <kbd>F</kbd> to manage favorites. Unavailable apps explain what they need.
+
+</details>
+
+<details>
+<summary><strong>See the launcher and dashboards</strong></summary>
+
+<p><img src="assets/screens/launcher.png" width="760" alt="Control Suite launcher with categories and a grid of factory apps."></p>
+<p><img src="assets/screens/energy.png" width="760" alt="Energy dashboard with battery, meter, and reactor readings."></p>
+<p><img src="assets/screens/diagnostics.png" width="760" alt="Diagnostics view listing connected peripherals and their methods."></p>
+
+<sub>Existing development previews with sample readings. They illustrate the layout, not a live factory or production validation.</sub>
+
+</details>
+
+## Background services
+
+| Task | Command |
 | :--- | :--- |
-| Check factory status and connected devices | **Control Center**, **Diagnostics** |
-| Track FE/t, stored energy, and trends | **Energy**, **Powah**, **Mekanism**, **Factory History** |
-| Browse AE2 or RS, organize stock, or check coolant | **Storage**, **Storage / AE2**, **Stockpile**, **Fluid Inventory** |
-| Maintain stock or complete configured jobs | **Stockpile Restock**, **Powah Orb Automation**, **Colony** |
-| See a stalled line or low inventory | **Factory Alerts**, **Inventory**, **Orb Inventory**, **Apiary / Output** |
-| Track trains or turtles | **Create**, **Turtle Fleet** |
-| Watch reactor readings and facility alarms | **Reactor**, **Draconic**, **Mekanism SCADA** |
+| Generate a service config | `igs-control/setup.lua services` |
+| Start configured services on an Advanced Computer | `igs-control/services.lua start` |
+| Edit alert rules and Chat Box settings | `igs-control/setup.lua edit alerts` |
+| Add the suite to computer startup | `igs-control/setup.lua boot` |
 
-## Leave the factory running
+Service config and app settings are stored separately from the installed programs. Enable only the services you need. Open **Log** in Factory Alerts to see recent changes. [Configuration and service details](docs/factory.md)
 
-- **Background jobs.** Create a services config with `igs-control/setup.lua services`, then enable the services you need. On an Advanced Computer, `igs-control/services.lua start` opens a background tab.
-- **Alerts.** Use `igs-control/setup.lua edit alerts` to select devices and edit thresholds or the private Chat Box recipient. Tap **Log** in Factory Alerts to see recent changes.
-- **Startup.** Run `igs-control/setup.lua boot` to add an IGS startup entry. Enable writes in each module's own config when you're ready. [Service and module setup](docs/factory.md)
+## Troubleshoot
 
 <details>
-<summary>Launcher controls</summary>
+<summary><strong>Installer does not start</strong></summary>
 
-Tap the category sidebar or use **Tab** to browse. Tap an app or use the arrow keys and **Enter** to open it. Use **+**, **`*`**, or **F** to manage favorites. Select an unavailable module to see what it requires.
+Check that CC: Tweaked HTTP is enabled and the server allows the tagged GitHub download URL. Run the commands on the in-game computer, not a desktop shell. Keep the installer file to roll back if needed.
 
 </details>
 
 <details>
-<summary>Updates and rollback</summary>
+<summary><strong>Screen is blank or an app says unavailable</strong></summary>
 
-Download the installer from the release you want, using a fresh filename. The installer checks the pinned files and saves the previous program directory at `/igs-control.backup`. Move an existing backup before installing again.
-
-Run `igs-install.lua rollback` to restore the previous copy. An interrupted install can leave `/igs-control.stage`. Your module settings and history are kept under `/igs-control-data`.
+Run the launcher without a monitor name to open it on the terminal. In **Diagnostics**, check that the modem is on and the target device exposes the methods the app needs. A monitor out of reach, a bridge without the expected methods, or a missing add-on can look like a blank screen or unavailable app.
 
 </details>
 
-[Changelog](atm10/CHANGELOG.md) · [Upstream credits and licenses](atm10/UPSTREAM-AUDIT.md) · [Validation](docs/validation.md)
+<details>
+<summary><strong>Update or roll back</strong></summary>
 
-Maintained by [Infinite Gaming Servers](https://infinitegamingservers.com/).
+Download the installer for the release you want using a fresh filename. The installer validates its pinned files and saves the previous program directory at `/igs-control.backup`. Move an existing backup before installing again. An interrupted install can leave `/igs-control.stage`.
+
+Use `igs-install.lua rollback` from the saved installer to restore the previous installation. The program directory and `/igs-control-data` are separate; keep a copy of the data directory before changing configurations.
+
+</details>
+
+## Project references
+
+| Guide | Use it for |
+| :--- | :--- |
+| [Factory setup](docs/factory.md) | Device wiring, configs, services, automation and alerts |
+| [SCADA integration](docs/scada.md) | Supported read-only annunciator wiring |
+| [Validation](docs/validation.md) | Tested paths, reference versions, and emulator instructions |
+| [Changelog](atm10/CHANGELOG.md) | Version-by-version changes |
+| [Upstream audit and credits](atm10/UPSTREAM-AUDIT.md) | Third-party origins, licenses, and integration scope |
+
+<sub>Maintained by <a href="https://infinitegamingservers.com/">Infinite Gaming Servers</a>. Copyright © 2026 Infinite Gaming Servers on original work. See the upstream audit and per-module license files for third-party terms.</sub>
