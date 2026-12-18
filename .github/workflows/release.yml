@@ -3,9 +3,6 @@ on:
   push:
     tags:
       - 'v*'
-    # The original v0.5.0 tag predates the separate offline installer.
-    branches: [main]
-    paths: [docs/releases/v0.5.0.sha256]
 permissions:
   contents: read
 jobs:
@@ -23,7 +20,7 @@ jobs:
       - name: Verify archive bytes and publish
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.5.0' }}
+          RELEASE_TAG: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
@@ -35,29 +32,23 @@ jobs:
           tag_ref="refs/igs-release/$RELEASE_TAG"
           git fetch --no-tags origin "refs/tags/$RELEASE_TAG:$tag_ref"
           revision="$(git rev-parse "$tag_ref^{commit}")"
-          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
-            test "$revision" = "$GITHUB_SHA"
-          else
-            test "$revision" = 1ba7113ac84762dc5b988fe4e17043a3ecd15fe7
-            git merge-base --is-ancestor "$revision" HEAD
-          fi
+          test "$revision" = "$GITHUB_SHA"
           if [[ "$(git cat-file -t "$tag_ref")" != tag ]]; then
             echo "Use an annotated release tag with the SHA-256 of the tested ZIP."
             exit 1
           fi
-          expected="$(git for-each-ref --format='%(contents)' "$tag_ref" |
-            sed -nE 's/^IGS_ARCHIVE_SHA256: ([0-9a-f]{64})$/\1/p')"
-          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
-            echo "Expected one IGS_ARCHIVE_SHA256: <digest> line in release tag annotation."
+          annotation="$(git for-each-ref --format='%(contents)' "$tag_ref")"
+          expected="$(sed -nE 's/^IGS_ARCHIVE_SHA256: ([0-9a-f]{64})$/\1/p' <<< "$annotation")"
+          offline_hash="$(sed -nE 's/^IGS_OFFLINE_SHA256: ([0-9a-f]{64})$/\1/p' <<< "$annotation")"
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ || ! "$offline_hash" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "The release tag must contain the tested archive and offline installer hashes."
             exit 1
           fi
           archive="igs-control-${RELEASE_TAG}.zip"
-          # Git records local wall time in each ZIP header. The tested v0.5.0
-          # archive used UTC-06:00. Keep future archives on UTC.
+          # Git records local wall time in each ZIP header.
           export TZ=UTC
-          if [[ "$RELEASE_TAG" == v0.5.0 ]]; then export TZ=CST6; fi
           git archive --format=zip --output="$archive" "$revision" atm10 install.lua README.md docs \
-            assets/control-suite.png assets/control-suite-workflows.png \
+            assets/cc-control-suite.png assets/control-suite.png assets/control-suite-workflows.png \
             assets/screens/v040-launcher-wide.png assets/screens/v040-service-readiness.png \
             assets/screens/v040-media-library.png assets/screens/v040-media-audio-disabled.png \
             assets/screens/v040-media-silent-movie.png tests tools samples
@@ -67,13 +58,13 @@ jobs:
             exit 1
           fi
           printf '%s  %s\n' "$actual" "$archive" > "$archive.sha256"
-          assets=(install.lua "$archive" "$archive.sha256")
-          if [[ "$RELEASE_TAG" == v0.5.0 ]]; then
-            python3 tools/build_offline.py "$archive" "$expected" igs-offline-v0.5.0.lua
-            cp docs/README-v0.5.0.md .
-            sha256sum -c docs/releases/v0.5.0.sha256
-            assets+=(igs-offline-v0.5.0.lua README-v0.5.0.md docs/releases/v0.5.0.sha256)
-          fi
+          offline="igs-offline-${RELEASE_TAG}.lua"
+          guide="README-${RELEASE_TAG}.md"
+          python3 tools/build_offline.py "$archive" "$expected" "$offline"
+          printf '%s  %s\n' "$offline_hash" "$offline" | sha256sum -c -
+          cp "docs/$guide" .
+          sha256sum "$archive" "$offline" install.lua "$guide" > "$RELEASE_TAG.sha256"
+          assets=(install.lua "$archive" "$archive.sha256" "$offline" "$guide" "$RELEASE_TAG.sha256")
           flags=()
           if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$RELEASE_TAG" --verify-tag --title "IGS Control Suite ${RELEASE_TAG#v}" \

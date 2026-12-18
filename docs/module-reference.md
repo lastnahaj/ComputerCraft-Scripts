@@ -2,7 +2,7 @@
 
 Copyright © 2026 Infinite Gaming Servers. By LastNahaj. Individual upstream licenses and attribution are retained beside the relevant adaptations.
 
-Version **0.5.0** exposes **27** Launcher entries, including five marked additions to beta. Install the matched v0.5.0 build; the historical beta installer does not include those five. This reference records shipped behavior, not blanket certification of every ATM10 peripheral. Match the actual types and methods under Diagnostics before assuming a reader is available.
+Version **0.5.1** exposes **27** Launcher entries, including five marked additions to beta. Install the matched v0.5.1 build; the historical beta installer does not include those five. This reference records shipped behavior, not blanket certification of every ATM10 peripheral. Match the actual types and methods under Diagnostics before assuming a reader is available.
 
 **Key:** Read only means no item transfer or machine controls. Local files means the app can persist data on the ComputerCraft computer. External output means player chat, rednet, speaker playback or a configured HTTPS fetch. Preview means a configured write feature exists but is not active by default.
 

@@ -8,6 +8,14 @@ Inspection confirmed the target-first storage export signature, the modern craft
 
 ## Automated checks
 
+### v0.5.1 Colony fix
+
+Both installers carry the same 55 files from [the pinned runtime](https://github.com/lastnahaj/ComputerCraft-Scripts/commit/a4db333c84257ae58a730372970b7014f60dce0d). The ownership fixture reports 300,000,000,000 bytes free and checks the exact value in the Colony log. It also verifies that Colony waits for the Orb writer to release the shared inventory and can deliver after restart.
+
+Ten independent runs used the seven sessions described below, with a fresh extraction and separate drives for each run. Only the two history sessions share a drive within a run. The offline test uses the ROM import command with a simulated transfer event and HTTP disabled. The online test uses the pinned files with simulated HTTP responses before publication. Live Minecraft transfers and hardware remain outside these checks.
+
+Use the v0.5.1 ZIP and its hash from [the release manifest](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.5.1/v0.5.1.sha256) with the builder below. Pass `igs-offline-v0.5.1.lua` to the offline test.
+
 ### v0.5.0 player installer
 
 The ATM10 8.7 reference profile lists two CC: Tweaked JARs. Its loaded mod list records CC: Tweaked 1.120.2 and Advanced Peripherals 0.8.2a on Minecraft 1.21.1, NeoForge 21.1.268 and Java 21.0.7.
@@ -30,7 +38,7 @@ For the offline session, set `standardsMode` to true, `computerSpaceLimit` to 10
 
 The ROM import program receives a simulated transfer event. The test verifies every installed byte, launch paths, full-drive refusal, a truncated write, interrupted staging, recovery between renames, failed promotion, occupied backup and rollback names, upgrade and rollback. Sentinels cover startup, settings, alert history, Orb state and Colony deliveries. Live drag-and-drop, server transfer policy, sound and physical mod peripherals remain unverified.
 
-Standards mode also limits the disk size reported to Colony. The v0.5.0 exporter can fail formatting large host drive sizes outside that mode. The follow-up on main uses a floating-point format with zero decimal places and tests a 300 GB reading. The ZIP and its pinned runtime retain the original exporter.
+Standards mode limits the disk size reported to Colony. The v0.5.0 exporter can fail formatting large host drive sizes outside that mode. The fix ships in v0.5.1.
 
 GitHub Actions checks Lua 5.2 syntax and runs the mocked application, touch, installer, and automation tests. The mocks cover common reads and writes, including duplicate suppression, blocked delivery, interrupted Orb batches, retained history, stale turtle reports, true service age, isolation by bridge/configuration, and fail-closed media speaker selection. Tagged CI checks all installed path bytes against the exact origin commit, not only the URL format.
 
@@ -86,6 +94,8 @@ Use a disposable world with the server's mod versions. Record the result for eac
 | History and fleet | Restart the dashboard, confirm retained samples, and stop a turtle agent until its report expires. |
 
 ## Maintainer release gate
+
+For v0.5.1 and later, use `TZ=UTC` for the release archive. Record both `IGS_ARCHIVE_SHA256` and `IGS_OFFLINE_SHA256` in the annotated tag. The release job verifies both digests before uploading any assets.
 
 Rebuild v0.5.0 from commit `1ba7113ac84762dc5b988fe4e17043a3ecd15fe7` with `TZ=CST6` and Git line-ending conversion disabled. Git stores local wall time in ZIP headers. This archive records December 16, 2026 at 19:32 UTC−6. UTC packaging changes the header bytes. Check all four downloads against [the v0.5.0 manifest](releases/v0.5.0.sha256).
 

@@ -187,6 +187,8 @@ local function test()
   colonyStart()
   waitFor(function()return os._igsServices.colony.phase=="fault" end,"Colony ignored the Orb inventory claim")
   fs.getFreeSpace=freeSpace
+  assert(read(base.."/colony/colony_export.log"):find("Computer free space: 300000000000 bytes",1,true),
+    "Colony logged the wrong large-drive capacity")
   assert(os._igsServices.colony.status:find("Standalone Orb",1,true))
   assert(exports==0 and read(base.."/colony/deliveries.json")=='{"audit":"preserve"}')
   stop()
