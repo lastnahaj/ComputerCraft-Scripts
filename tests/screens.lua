@@ -384,7 +384,7 @@ for start=9,total,8 do
   local finish=math.min(total,start+7)
   pages[#pages+1]={
     expect=("%d-%d of %d"):format(start,finish,total),
-    absent=start==9 and "Control Center" or "Colony",
+    absent=start==9 and "Control Center" or "Requests and deliveries",
     capture=start==9 and "launcher-more" or finish==total and "launcher-last" or nil,
     x=finish<total and 26 or nil,
   }

@@ -52,6 +52,13 @@ local function test()
   local output=table.concat(frames)
   assert(output:find("125 FE/t",1,true) and output:find("2/4",1,true),"Monitor paging")
   assert(calls==1,"Unexpected repeated device polls: "..calls)
+  click(2);click(2);click(3);click(4);click(5)
+  click(12);click(13);os.queueEvent("paste","Night");key(keys.enter)
+  run(ops)
+  saved=read("operations")
+  profile=saved.displays.wall
+  assert(profile.widgets[2]=="Power#2" and profile.sizes.Power==2 and profile.rotate)
+  assert(saved.profiles.Night.sources["Power#2"]=="meter","Duplicate widget source")
   -- Name a device and reserve it for a different computer.
   click(4);click(1);click(2);os.queueEvent("paste","Main feed");key(keys.enter)
   click(4);os.queueEvent("paste",tostring(os.getComputerID()+1));key(keys.enter)
@@ -77,7 +84,7 @@ local function test()
   frames={}
   click(7);click(2)
   run(ops)
-  assert(table.concat(frames):find("62 checked  /  0 issues",1,true),"Installed file checks")
+  assert(table.concat(frames):find("67 checked  /  0 issues",1,true),"Installed file checks")
   assert(not os._igsServices and not next(os._igsAutomationOwners or {}))
   term.redirect(original)
 end

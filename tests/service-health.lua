@@ -74,7 +74,7 @@ do
     ["/igs-control-data/services.json"]={enabled=true,services={restock={enabled=true,bridge="me_1"}}},
     ["/igs-control-data/restock.json"]={enabled=false,targets={["minecraft:iron_ingot"]=16}},
   }
-  fs.exists=function(path) return fileData[path]~=nil end
+  fs.exists=function(path) return path=="atm10/stockpile/restock.lua" or fileData[path]~=nil end
   fs.open=function(path,mode)
     assert(mode=="r")
     return {readAll=function()return path end,close=function()end}

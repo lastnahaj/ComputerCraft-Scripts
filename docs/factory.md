@@ -2,15 +2,17 @@
 
 Use the [Operations wizard](operations.md) for graphical settings. For manual configuration, create `/igs-control-data` on the CC: Tweaked computer if it does not exist. Use `igs-control/setup.lua <module>` to copy a template into the data directory, or copy the installed examples manually using the paths below. Setup preserves existing files. Edit the copies in the data directory so suite updates preserve your settings.
 
+See [Factory Intelligence](intelligence.md) for factory.json, manual transfers, planning and CSV reports.
+
 ## Stockpile Restock
 
 Copy `/igs-control/stockpile/restock.example.json` to `/igs-control-data/restock.json`. Set targets by item ID and open **Automation → Stockpile Restock**. Pick the ME or RS Bridge attached to the network with the matching crafting patterns.
 
 The example starts in preview. Compare the observed stock to the network before setting `enabled` to `true`. The application must be running to submit jobs. Use one restocker per network.
 
-- `targets` maps item IDs to the desired stored quantity.
+- `targets` maps item IDs to the desired stored quantity. A target can instead be an object such as `{"minimum":32,"maximum":128,"priority":5,"cooldown":120}`. Below the minimum, request toward the maximum. Higher priorities run first. Cooldown is in seconds. The worker still spaces requests at least a minute apart.
 - `batch` caps an individual request. It defaults to 64 and accepts whole numbers from 1 to 1,024.
-- Restocking checks the bridge's pattern and active craft status before requesting an item. It submits at most one batch per minute while running. Bridges exposing a task list pause requests while it reports active jobs. On modern bridges the app also tracks a job it submitted while the bridge is still calculating.
+- Restocking checks the bridge's pattern and active craft status before requesting an item. It submits at most one batch per minute while running. A matching job or a job of unknown identity holds the request. Identifiable jobs for other items can continue. On modern bridges the app also tracks a job it submitted while the bridge is still calculating.
 - **Stockpile** accepts the same settings or a flat item map. A blank launcher path uses the saved restock file when available. Restock treats a legacy flat map as preview only.
 - Requests are recorded under `/igs-control-data/restock/` before submission. A restarted worker checks for the expected stock increase. If output was consumed immediately or the result is unclear, inspect the queue and use **Updates and recovery → Review restock jobs** only after reconciling the request.
 
@@ -107,3 +109,9 @@ Run `igs-control/setup.lua services` and edit `/igs-control-data/services.json`.
 | `igs-control/setup.lua boot` | Add `/startup/igs-services.lua` to start configured services on reboot |
 
 The runner retries failed applications after 30 seconds. On a basic computer, use **Headless** mode on a dedicated computer if you want the services to keep running after exiting the launcher. Remove the IGS startup entry to disable automatic startup. Restart the runner after editing its services list.
+
+## Alert timing and sensor failures
+
+Use unique rule labels. On a rule, set `delay` for a sustained condition, `repeatSeconds` for reminders (at least 30) and `escalate` for a persistent alarm. Times are in seconds and zero disables each option. Set `dependsOn` to the label of a rule whose raw condition must also be active. Use `warnUnknown` to report unreliable readings.
+
+History stores recent samples and an index in `history-state.json` and older samples in 30-point blocks under `history-blocks/`. Back up both together. Earlier readers only see the recent samples.

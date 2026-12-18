@@ -22,12 +22,18 @@ Power shows stored native units or detector FE/t. Storage totals bridge items. R
 
 ## Handle an incident
 
-Run Factory Alerts or its configured service to populate the journal. **Notifications** shows recorded active rules and the latest 128 changes, with UTC times. Select an active rule to acknowledge that occurrence. A new activation needs a fresh acknowledgement. Muting pauses chat for 15 minutes while monitoring continues. Optional recovery messages and notification severity are configured under Alerts. Network delivery can be uncertain if power fails during a send.
+Run Factory Alerts or its configured service to populate the journal. **Notifications** shows recorded active rules and the latest changes (128 by default), with UTC times. Select an active rule to acknowledge that occurrence. A new activation needs a fresh acknowledgement. Muting pauses chat for 15 minutes while monitoring continues. Optional recovery messages and notification severity are configured under Alerts. Network delivery can be uncertain if power fails during a send.
 
-**Updates and recovery** shows disk space, the installed version and the last 32 logged errors. **Check latest** uses the public GitHub API only when selected. **Validate** compares the 62 runtime files listed in the local manifest against their path and byte checksums. Both installers also verify the manifest itself. Use the release SHA-256 list to verify downloads.
+**Updates and recovery** shows disk space, the installed version and the latest errors (32 by default). **Check latest** uses the public GitHub API only when selected. **Validate** compares the selected files (67 for complete) listed in the local manifest against their path and byte checksums. Both installers also verify the manifest itself. Use the release SHA-256 list to verify downloads.
 
-Place a trusted release installer at `/igs-install.lua`, `/install.lua` or `/igs-offline-v0.6.0.lua`. Close other apps and stop workers. Select **Install or roll back**, check the filename and confirm. The selected local Lua file runs with the computer's permissions. Relaunch after the installer exits. If the active folder is missing, run the rollback command from the shell. [Installation and rollback](../README.md#update-and-rollback)
+Place a trusted release installer at `/igs-install.lua`, `/install.lua` or `/igs-offline-v0.7.0.lua`. Close other apps and stop workers. Select **Install or roll back**, check the filename and confirm. The selected local Lua file runs with the computer's permissions. Relaunch after the installer exits. If the active folder is missing, run the rollback command from the shell. [Installation and rollback](../README.md#update-and-rollback)
 
 Archive moves an existing backup, rollback or staging folder to a timestamped name on the same drive. This preserves its contents and consumes the same space. If an interrupted update left only the backup, restore it first.
 
 For **Review restock jobs**, compare each saved request with the bridge queue and the physical stock. Stop the writer. Only mark a job reconciled when you are certain a repeat request is safe. This action allows subsequent submissions. It cannot cancel an existing craft. Retain all saved data when downgrading. Earlier versions do not enforce these new holds.
+
+## Layouts and editing in v0.7.0
+
+Save up to 16 named layouts. Duplicate a widget to compare two devices, pin each copy separately and set a width of one to three columns. Use page rotation for a shared wall and choose the home view for the next visit. Use the sidebar and search controls to find settings. The number pad handles numeric changes on touchscreens. Text fields still accept keyboard input and paste. Edit nested rules in the corresponding JSON file when a form does not expose the field.
+
+Use Diagnostics to export a device report. Check device names before sharing it. See [Factory Intelligence](intelligence.md) for retention and sampling controls.

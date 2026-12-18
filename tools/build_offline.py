@@ -2,6 +2,8 @@
 
 import argparse
 import hashlib
+import heapq
+from collections import Counter
 from collections import defaultdict, deque
 import io
 from pathlib import Path
@@ -9,13 +11,6 @@ import re
 import stat
 import zipfile
 import zlib
-
-
-def lua_string(data):
-    # ASCII source survives text transfers. Fixed-width escapes preserve binary files.
-    return '"' + re.sub(
-        rb'[^ -~]|["\\]', lambda match: b"\\%03d" % match[0][0], data
-    ).decode("ascii") + '"'
 
 
 def read_payload(archive):
@@ -46,33 +41,63 @@ def read_payload(archive):
     return files
 
 
-def pack(data):
-    """Printable references use two base-93 distance digits and one length digit."""
-    index = defaultdict(lambda: deque(maxlen=24))
-    output = bytearray()
+def tokens(data):
+    """Independent LZ blocks. Matches never require overlapping copies."""
+    index = defaultdict(lambda: deque(maxlen=40))
     pos = 0
     while pos < len(data):
         length, offset = 1, 0
-        for start in reversed(index[data[pos:pos+5]]):
+        for start in reversed(index[data[pos:pos+3]]):
             distance = pos - start
-            if distance > 93 * 93:
+            if distance > 32767:
                 break
-            limit = min(distance, 97, len(data)-pos)
-            if limit <= length or limit < 5:
+            limit = min(distance, 130, len(data)-pos)
+            if limit <= length or limit < 3:
                 continue
-            size = 5
+            size = 3
             while size < limit and data[start+size] == data[pos+size]:
                 size += 1
-            if size > length:
-                length, offset = size, distance-1
+            if size > length and (size > 3 or distance < 1024):
+                length, offset = size, distance
         if length == 1:
-            output.extend(b"~~" if data[pos] == 126 else data[pos:pos+1])
+            yield data[pos], ""
         else:
-            output.extend((126, 33+offset//93, 33+offset%93, 28+length))
+            yield 253+length, ""
+            yield 383+offset.bit_length(), bin(offset)[3:]
         for i in range(pos, pos+length):
-            index[data[i:i+5]].append(i)
+            index[data[i:i+3]].append(i)
         pos += length
-    return bytes(output)
+
+
+def encode(files):
+    """Share a deterministic Huffman tree, then encode each payload in six-bit digits."""
+    streams = {name: list(tokens(body)) for name, body in files.items()}
+    counts = Counter(symbol for stream in streams.values() for symbol, _ in stream)
+    heap = [(n, symbol) for symbol, n in counts.items()]
+    heapq.heapify(heap)
+    tree = []
+    while len(heap) > 1:
+        a, left = heapq.heappop(heap)
+        b, right = heapq.heappop(heap)
+        tree.extend((left, right))
+        heapq.heappush(heap, (a+b, 399+len(tree)//2))
+    codes = {}
+
+    def visit(node, prefix):
+        if node < 400:
+            codes[node] = prefix
+        else:
+            visit(tree[2*(node-400)], prefix+"0")
+            visit(tree[2*(node-400)+1], prefix+"1")
+
+    visit(heap[0][1], "")
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    packed = {}
+    for name, stream in streams.items():
+        bits = "".join(codes[symbol]+suffix for symbol, suffix in stream)
+        bits += "0" * (-len(bits) % 6)
+        packed[name] = "".join(alphabet[int(bits[i:i+6], 2)] for i in range(0, len(bits), 6))
+    return ",".join(map(str, tree)), packed
 
 
 def checksum(name, data):
@@ -92,8 +117,11 @@ def space(files):
 def template(files, online):
     def read(name):
         return Path(__file__).with_name(name).read_text(encoding="ascii").rstrip() + "\n"
+    profiles = files["lib/profiles.lua"].decode("ascii")
+    sizes = ",".join(str(max(500,len(files[k]))) for k in sorted(files))
     crc = files["lib/checksum.lua"].decode("ascii")
     return (f"local online = {str(online).lower()}\n"
+            f"local sizes = {{{sizes}}}\nlocal profiles = (function()\n{profiles}\nend)()\n"
             f"local checksum = (function()\n{crc}\nend)()()\n"
             + read("download.lua" if online else "unpack.lua") + read("offline.lua"))
 
@@ -106,11 +134,12 @@ def build(source, expected):
         files = read_payload(archive)
     entries = []
     required = space(files)
+    tree, payloads = encode(files)
     for name, data in sorted(files.items()):
-        packed = lua_string(pack(data))
+        packed = '"' + payloads[name] + '"'
         entries.append(f'  {{"{name}", {checksum(name,data)}, {packed}, {len(data)}}},')
     header = f"-- IGS Control Suite | Source ZIP SHA-256 {digest}\n"
-    payload = (f"local required = {required}\nlocal files = {{\n" + "\n".join(entries)
+    payload = (f"local tree = {{{tree}}}\nlocal required = {required}\nlocal files = {{\n" + "\n".join(entries)
                + f'\n}}\nassert(#files == {len(files)}, "Incomplete installer")\n')
     return (header + payload + template(files, False)).encode("ascii")
 

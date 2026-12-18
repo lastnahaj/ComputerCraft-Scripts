@@ -75,6 +75,31 @@ local function verify()
     for path, value in pairs(sentinels) do assert(readFile(path) == value, path) end
   end
 
+  run(false,"unknown")
+  run(true,"space","minimal")
+  assert(not fs.exists(target) and not fs.exists(stage))
+  for _,profile in ipairs({"minimal","monitoring","automation","colony","media"}) do
+    run(true,profile)
+    local profiles=dofile(target.."/lib/profiles.lua")
+    local function compare(dir)
+      for _,file in ipairs(fs.list(fs.combine("/expected",dir))) do
+        local path=fs.combine(dir,file)
+        local source=fs.combine("/expected",path)
+        local installed=fs.combine(target,path)
+        if fs.isDir(source) then compare(path)
+        elseif profiles.includes(profile,path) then assert(readFile(installed)==readFile(source),path)
+        else assert(not fs.exists(installed),path) end
+      end
+    end
+    compare("")
+    local registry=dofile(target.."/lib/registry.lua")
+    registry.installed(target)
+    assert(#registry.apps>=3 and #registry.apps<37)
+    for _,app in ipairs(registry.apps) do assert(fs.exists(fs.combine(target,app.path))) end
+    os.queueEvent("key",keys.q)
+    assert(shell.run(target.."/launcher.lua"))
+    fs.delete(target)
+  end
   run(true)
   compareTree("/expected", target)
   assert(not fs.exists(stage) and not fs.exists(backup))

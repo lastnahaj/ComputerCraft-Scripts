@@ -1,6 +1,6 @@
 -- Infinite Gaming Servers | IGS Control Suite
-local revision="f935d644590cc40cfd97e0371c03de298291309c"
-local required = 337847
+local revision="1c6844cea96fdaab62f5cf7b6f7e6e50b3a399ed"
+local required = 391264
 local files={
   "CHANGELOG.md",
   "README.md",
@@ -23,6 +23,7 @@ local files={
   "draconic-monitor/monitor.lua",
   "extreme-reactors/LICENSE",
   "extreme-reactors/monitor.lua",
+  "factory.example.json",
   "fleet/agent.lua",
   "fleet/example.json",
   "fleet/job.example.json",
@@ -32,16 +33,20 @@ local files={
   "fluids.lua",
   "history.example.json",
   "history.lua",
+  "intelligence.lua",
   "inventory-monitor.lua",
   "launcher.lua",
   "lib/checksum.lua",
   "lib/config.lua",
   "lib/console.lua",
   "lib/dashboard.lua",
+  "lib/dispatch.lua",
   "lib/maintenance.lua",
   "lib/manifest.json",
   "lib/panel.lua",
   "lib/preferences.lua",
+  "lib/profiles.lua",
+  "lib/reactor.lua",
   "lib/registry.lua",
   "lib/settings.lua",
   "lib/state.lua",
@@ -67,72 +72,104 @@ local files={
   "worksite.lua",
 }
 local checks={
-  3728126073,
-  3379048620,
+  3786256507,
+  593442904,
   2633470021,
   2182799552,
   273643496,
   3965535152,
   89809698,
   2430506192,
-  2545344641,
+  3197541192,
   2832263007,
   2151848606,
   3089955254,
   1231049326,
   4191184398,
   4277674852,
-  2315261211,
-  1096671797,
+  3129489343,
+  139981912,
   3642159700,
-  1896526138,
+  3783169310,
   4268640895,
-  3943180495,
-  1629074276,
-  4105258262,
-  3067305721,
-  3845082343,
-  2164231987,
+  3557641574,
+  2752024856,
+  2635525028,
+  3690748118,
+  2973104880,
+  2018132717,
+  2347979379,
   2099447174,
   4117294377,
   3596113093,
-  2979556733,
+  1861206116,
+  2521278267,
   1239743588,
-  3401658766,
+  1197153737,
   1006650356,
   331877553,
-  2863054242,
-  1072537877,
-  4212322859,
-  2729006723,
-  3887417147,
+  1080974962,
+  3256136211,
+  1106607836,
+  2668383115,
+  3832731101,
+  778278333,
   3364686428,
-  711482113,
-  219261911,
-  339765120,
-  1005945886,
-  2374746560,
+  1875478119,
+  2990112960,
+  3685803262,
+  2065387842,
+  2454567451,
+  2401259449,
+  278531359,
   3650884258,
-  1145427572,
-  3302306980,
+  2485093934,
+  2126603281,
   1921717739,
   142752512,
-  1845216152,
-  814668343,
-  4223313966,
+  2458885708,
+  2836262222,
+  2252743596,
   2962299526,
-  37601349,
+  4276942769,
   2724051195,
   569435241,
-  2443858109,
+  1149442335,
   4165973646,
-  1034232894,
+  2627308781,
   2623246204,
   2947431276,
   1543305425,
 }
 for i,name in ipairs(files) do files[i]={name,checks[i]} end
 local online = true
+local sizes = {5730,5676,4416,1061,500,39512,4636,794,11426,1061,500,500,61758,6036,5767,2463,2095,1064,1642,1056,2186,817,1158,500,500,2864,1015,500,2317,500,9371,16065,2454,21745,647,802,6024,6499,4433,6046,2407,17403,1748,1318,2042,10443,9598,5212,1620,600,4779,24386,14303,8175,500,4041,500,3938,500,5528,1896,1211,3058,500,8194,500,2575,5653}
+local profiles = (function()
+-- Required Lua files for each optional profile. All profiles carry notices and templates.
+local common={
+  ["launcher.lua"]=true,["operations.lua"]=true,["diagnostics.lua"]=true,
+  ["setup.lua"]=true,["control-center.lua"]=true,["coverage.lua"]=true,
+  ["alert-settings.lua"]=true,["services.lua"]=true,
+}
+local groups={
+  minimal={},
+  media={"media.lua"},
+  monitoring={"alerts.lua","history.lua","fluids.lua","power-monitor.lua","ae2-monitor/monitor.lua",
+    "storage-browser.lua","scada/monitor.lua","extreme-reactors/monitor.lua","draconic-monitor/monitor.lua",
+    "inventory-monitor.lua","create-monitor.lua","worksite.lua","fleet/monitor.lua","fleet/protocol.lua",
+    "fleet/agent.lua","intelligence.lua"},
+  automation={"alerts.lua","history.lua","stockpile/restock.lua","stockpile/preview.lua","orb-automation.lua",
+    "storage-browser.lua","inventory-monitor.lua","intelligence.lua"},
+  colony={"colony-exporter/exporter.lua","storage-browser.lua","alerts.lua","intelligence.lua"},
+}
+local function includes(profile,file)
+  if profile=="complete" or common[file] or file:match("^lib/") or not file:match("%.lua$") then return true end
+  for _,name in ipairs(assert(groups[profile],"Unknown profile")) do if name==file then return true end end
+  return false
+end
+return {groups=groups,includes=includes}
+
+end)()
 local checksum = (function()
 -- CRC32 of path, a NUL separator and exact file bytes.
 return function()
@@ -225,6 +262,20 @@ local function stageFile(path, expected, body)
   end
 end
 
+local profile
+local function selectProfile(name)
+  profile=name or "complete"
+  assert(profile=="complete" or profiles.groups[profile],"Use minimal, monitoring, automation, colony, media or complete")
+  if profile=="complete" then return end
+  local selected={}
+  required=required+500
+  for i,file in ipairs(files) do
+    if profiles.includes(profile,file[1]) then table.insert(selected,file)
+    else required=required-sizes[i] end
+  end
+  files=selected
+end
+
 local function install()
   if not fs.exists(target) and fs.exists(backup) then
     error("Previous installation found. Run this installer with rollback first.", 0)
@@ -239,14 +290,18 @@ local function install()
   fs.makeDir(stage)
   for i, file in ipairs(files) do
     stageFile(file[1],file[2],readEntry(file))
+    if sleep and i%8==0 then sleep(0) end
     if i % 10 == 0 then print(("Verified %d/%d files"):format(i, #files)) end
+  end
+  if profile~="complete" then
+    stageFile(".profile",checksum(".profile",profile),profile)
   end
   requireUnused(backup)
   switch(stage, backup)
   print("Installed. Run igs-control/launcher.lua")
 end
 
-local action = (...)
+local action,name = ...
 checkIdle()
 assert(not fs.exists(target) or fs.isDir(target), "Invalid program folder: " .. target)
 if action == "rollback" then
@@ -254,8 +309,10 @@ if action == "rollback" then
   assert(fs.isDir(backup), "Missing backup: " .. backup)
   switch(backup, displaced)
   print("Restored previous installation.")
-elseif action == nil then
-  install()
+elseif action=="space" then
+  selectProfile(name)
+  print(profile.." requires "..required.." free bytes. Free: "..tostring(fs.getFreeSpace("/")))
 else
-  error("Run without arguments to install, or use rollback", 0)
+  selectProfile(action)
+  install()
 end

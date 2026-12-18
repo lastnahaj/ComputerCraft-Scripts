@@ -75,6 +75,16 @@ local function smoke()
       return {readAll=function() return read(source) end,getResponseCode=function() return 200 end,close=function() end}
     end
   end
+  if mode~="download" then
+    for _,profile in ipairs({"minimal","monitoring","automation","colony","media"}) do
+      installer(profile)
+      assert(read("/igs-control/.profile")==profile)
+      local registry=dofile("/igs-control/lib/registry.lua")
+      registry.installed("/igs-control")
+      for _,app in ipairs(registry.apps) do assert(fs.exists(fs.combine("/igs-control",app.path))) end
+      fs.delete("/igs-control")
+    end
+  end
   write("/startup.lua","-- smoke test sentinel")
   installer()
   for _,file in ipairs({"launcher.lua","setup.lua","orb-automation.lua","history.lua","fleet/agent.lua","fleet/monitor.lua","coverage.lua","worksite.lua","media.lua"}) do

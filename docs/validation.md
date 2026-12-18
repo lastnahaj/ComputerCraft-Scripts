@@ -8,6 +8,24 @@ Inspection confirmed the target-first storage export signature, the modern craft
 
 ## Automated checks
 
+### v0.7.0 Factory Intelligence
+
+The complete install contains 68 files from [the runtime commit](https://github.com/lastnahaj/ComputerCraft-Scripts/commit/1c6844cea96fdaab62f5cf7b6f7e6e50b3a399ed). The release archive includes the pinned installer, tests, examples and documentation. Compare the four download hashes with `v0.7.0.sha256`.
+
+Each of ten independent runs starts with a new extraction, checks the artifacts and rebuilds the offline installer byte for byte. Use nine CraftOS-PC sessions per run, with clean drives except for the paired History sessions.
+
+1. Run the offline installer through ROM import with a simulated file transfer on a 1 MB drive and HTTP disabled. Check clean install, data preservation, upgrade, rollback, interruption, insufficient space and profile selection.
+2. Exercise the online installer against simulated pinned responses, including failure paths and the selected profiles.
+3. Dispatch all 37 entries through Launcher.
+4. Run `tests/intelligence-craftos.lua` with simulated devices. Check confirmed jobs, uncertain transfers, changed limits, retained samples and exports.
+5. Run Operations setup, display layout and recovery tests.
+6. Exercise the Media Room queue and playlist reload.
+7. Check writer ownership, pending jobs and the Colony large-drive regression.
+8. Seed retained History.
+9. Restart and check History again on the same drive.
+
+Also check upgrade from the previous v0.6.0 release and rollback separately. These checks do not establish in-game file drop behavior, mod interoperability, sound quality or safe operation of physical control loops. Test each connection with writes disabled in the target world.
+
 ### v0.6.0 Factory Operations
 
 Both installers deliver the same 63 files from [the runtime commit](https://github.com/lastnahaj/ComputerCraft-Scripts/commit/f935d644590cc40cfd97e0371c03de298291309c). Use the [release checksums](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.6.0/v0.6.0.sha256) to verify the archive, installers and guide. Run the builder from that ZIP with its matching SHA-256. Older builds require their own bundled tools.

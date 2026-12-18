@@ -34,6 +34,9 @@ end
 local function reason(id, snapshot)
   return registry.unavailable(apps[id], "atm10", snapshot or found)
 end
+assert(#registry.apps==37 and apps.planner and apps.logistics and apps.chemicals)
+assert(reason("town") and reason("environment") and reason("geo") and reason("craft"))
+assert(not reason("geo",{{name="scanner",methods={chunkAnalyze=true}}}))
 assert(reason("center") == nil)
 assert(reason("diagnostics") == nil)
 assert(reason("energy") == nil)

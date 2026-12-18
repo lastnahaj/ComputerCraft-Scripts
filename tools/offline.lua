@@ -55,6 +55,20 @@ local function stageFile(path, expected, body)
   end
 end
 
+local profile
+local function selectProfile(name)
+  profile=name or "complete"
+  assert(profile=="complete" or profiles.groups[profile],"Use minimal, monitoring, automation, colony, media or complete")
+  if profile=="complete" then return end
+  local selected={}
+  required=required+500
+  for i,file in ipairs(files) do
+    if profiles.includes(profile,file[1]) then table.insert(selected,file)
+    else required=required-sizes[i] end
+  end
+  files=selected
+end
+
 local function install()
   if not fs.exists(target) and fs.exists(backup) then
     error("Previous installation found. Run this installer with rollback first.", 0)
@@ -69,14 +83,18 @@ local function install()
   fs.makeDir(stage)
   for i, file in ipairs(files) do
     stageFile(file[1],file[2],readEntry(file))
+    if sleep and i%8==0 then sleep(0) end
     if i % 10 == 0 then print(("Verified %d/%d files"):format(i, #files)) end
+  end
+  if profile~="complete" then
+    stageFile(".profile",checksum(".profile",profile),profile)
   end
   requireUnused(backup)
   switch(stage, backup)
   print("Installed. Run igs-control/launcher.lua")
 end
 
-local action = (...)
+local action,name = ...
 checkIdle()
 assert(not fs.exists(target) or fs.isDir(target), "Invalid program folder: " .. target)
 if action == "rollback" then
@@ -84,8 +102,10 @@ if action == "rollback" then
   assert(fs.isDir(backup), "Missing backup: " .. backup)
   switch(backup, displaced)
   print("Restored previous installation.")
-elseif action == nil then
-  install()
+elseif action=="space" then
+  selectProfile(name)
+  print(profile.." requires "..required.." free bytes. Free: "..tostring(fs.getFreeSpace("/")))
 else
-  error("Run without arguments to install, or use rollback", 0)
+  selectProfile(action)
+  install()
 end

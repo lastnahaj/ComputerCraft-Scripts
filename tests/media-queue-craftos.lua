@@ -230,6 +230,12 @@ local function main()
     and contains(a.log,"16/16 queued") and contains(a.log,"Removed selected title")
     and #a.played==0 and #a.requested==0 and not next(a.closed))
 
+  -- Save, relaunch and load a playlist without starting audio.
+  a=run({K("a"),K("e"),K("l"),K("down"),K("down"),K("enter"),K("down"),K("enter"),K("q"),K("q")},{})
+  assert(#a.played==0 and fs.exists("/igs-control-data/playlists.json"))
+  a=run({K("e"),K("l"),K("enter"),K("down"),K("down"),K("down"),K("enter"),K("q"),K("q")},{})
+  assert(contains(a.log,"Repeat  ON") and contains(a.log,"1/16 queued") and #a.played==0)
+
   -- Scan must remove the exact missing queue ID and preserve the configuration.
   put(media.."z.remove.dfpwm","fixture",true)
   settings({{title="Temporary",audio="z.remove.dfpwm"}})

@@ -90,7 +90,10 @@ loadApp("atm10/stockpile/restock.lua","bridge")
 collect()
 assert(calls==0,"Preview attempted crafting")
 settings.enabled=true
+jobs={{resource={name="minecraft:stone"}}}
+settings.targets["minecraft:glass"]={minimum=16,maximum=80,cooldown=60,priority=2}
 collect()
+jobs={}
 collect()
 assert(calls==1,"Expected one capped request with duplicate scan suppression")
 loadApp("atm10/stockpile/restock.lua","bridge")
@@ -219,6 +222,20 @@ assert(alertJournal.states.Coolant==true,"A configured empty tank must trigger")
 water[2]={name="minecraft:water",amount=5000}
 collect()
 assert(alertJournal.states.Coolant==false and #alertJournal.events==2,"A refilled tank must clear")
+alertJournal=nil
+settings.rules[1].warnUnknown=true
+settings.rules[1].delay=15
+settings.rules[1].escalate=30
+present.tank=false
+loadApp("atm10/alerts.lua")
+collect()
+assert(not alertJournal or not alertJournal.states.Coolant)
+now=now+15000;collect()
+assert(alertJournal.states.Coolant and not alertJournal.critical.Coolant)
+now=now+30000;collect()
+assert(alertJournal.critical.Coolant,"Sensor warning did not escalate")
+present.tank=true;collect()
+assert(not alertJournal.states.Coolant and not alertJournal.critical.Coolant)
 local loadWithConfig=dofile
 local saved={}
 local function clone(value)
