@@ -1,4 +1,4 @@
-# IGS Control Suite | ATM10 0.5.0
+# IGS Control Suite | ATM10 0.5.1
 
 Copyright © 2026 Infinite Gaming Servers. Project by LastNahaj. Original code and adapted modules retain their individual attribution and license notices; see [UPSTREAM-AUDIT.md](UPSTREAM-AUDIT.md).
 

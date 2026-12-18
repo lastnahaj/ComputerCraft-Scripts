@@ -1,5 +1,9 @@
 # IGS Control Suite changelog
 
+## 0.5.1
+
+- Fix Colony startup on large drives. The exporter can now log free space above the signed 32-bit limit.
+
 ## 0.5.0
 
 - Search and filter for ready apps from an existing Launcher category, with unchanged favorites and direct commands.
