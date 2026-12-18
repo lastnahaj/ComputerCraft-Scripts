@@ -87,4 +87,6 @@ Use a disposable world with the server's mod versions. Record the result for eac
 
 ## Maintainer release gate
 
+Rebuild v0.5.0 from commit `1ba7113ac84762dc5b988fe4e17043a3ecd15fe7` with `TZ=CST6` and Git line-ending conversion disabled. Git stores local wall time in ZIP headers. This archive records December 16, 2026 at 19:32 UTC−6. UTC packaging changes the header bytes. Check all four downloads against [the v0.5.0 manifest](releases/v0.5.0.sha256).
+
 Test the exact Git archive from a single commit. The tagged release workflow accepts only an annotated release tag with one `IGS_ARCHIVE_SHA256: <64-digit SHA-256>` line. The digest is for the archive that passed the complete release checks, not an individual script. The workflow refuses to publish if its generated ZIP differs; compare bytes and resolve packaging differences before publishing instead of changing the recorded digest without retesting. The beta tag and its installer remain independent. The release archive includes the historical v0.4.0 fixture previews and the current raster guides in `docs/previews/`. Historical image and tag paths are unchanged.

@@ -52,6 +52,10 @@ jobs:
             exit 1
           fi
           archive="igs-control-${RELEASE_TAG}.zip"
+          # Git records local wall time in each ZIP header. The tested v0.5.0
+          # archive used UTC-06:00. Keep future archives on UTC.
+          export TZ=UTC
+          if [[ "$RELEASE_TAG" == v0.5.0 ]]; then export TZ=CST6; fi
           git archive --format=zip --output="$archive" "$revision" atm10 install.lua README.md docs \
             assets/control-suite.png assets/control-suite-workflows.png \
             assets/screens/v040-launcher-wide.png assets/screens/v040-service-readiness.png \
@@ -59,7 +63,7 @@ jobs:
             assets/screens/v040-media-silent-movie.png tests tools samples
           actual="$(sha256sum "$archive" | cut -d' ' -f1)"
           if [[ "$actual" != "$expected" ]]; then
-            echo "Release archive differs from the tested bytes. Not publishing."
+            echo "Archive SHA-256 mismatch: expected $expected, got $actual"
             exit 1
           fi
           printf '%s  %s\n' "$actual" "$archive" > "$archive.sha256"
