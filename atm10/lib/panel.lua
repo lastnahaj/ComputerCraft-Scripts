@@ -120,8 +120,8 @@ function M.button(s,hits,x,y,w,label,action,selected)
   M.put(s,x,y,string.rep(" ",pad)..label..string.rep(" ",w-pad-#label),selected and colors.black or colors.white,selected and colors.cyan or colors.gray)
   hits[#hits+1]={x=x,y=y,w=w,action=action}
 end
-function M.menuRow(s,hits,x,y,w,label,action,selected)
-  local fg=selected and colors.black or colors.white
+function M.menuRow(s,hits,x,y,w,label,action,selected,tone)
+  local fg=selected and colors.black or tone or colors.white
   local bg=selected and colors.cyan or colors.gray
   local plain=not s.isColor()
   local prefix=selected and "> " or "  "
@@ -246,12 +246,20 @@ function M.page(s,title,rows,offset,status,buttons)
   if h<5 or w<16 then M.line(s,2,"Display too small",colors.orange);return 0,{} end
   local visible=h-3
   local count
-  offset,count=M.details(s,rows,offset,3,visible)
+  local rail=w>=90 and h>=14 and buttons and #buttons<=visible
+  local body=s
+  if rail then
+    body=setmetatable({getSize=function() return w-15,h end},{__index=s})
+  end
+  offset,count=M.details(body,rows,offset,3,visible)
   local page=(" %d-%d/%d "):format(count>0 and offset+1 or 0,math.min(count,offset+visible),count)
   local detail=" "..(status or "Read only")
   M.band(s,2,detail,colors.cyan,colors.blue)
   if #detail+#page<=w then M.put(s,w-#page+1,2,page,colors.lightGray,colors.blue) end
   local hits={}
+  if rail then
+    for i,b in ipairs(buttons) do M.button(s,hits,w-13,i+2,14,b[1],b[2],b[3]) end
+  end
   M.footer(s,hits,buttons or {{"<","prev"},{">","next"},{"SCAN","refresh"},{"RATE","rate"},{"EXIT","exit"}})
   return offset,hits
 end
@@ -348,6 +356,7 @@ function M.loop(title,monitor,collect,interval,opts)
       return collected
     end) then last=os.epoch("utc") end
   end
+  local help=false
   local function render()
     if observing then
       local health=checkObserver()
@@ -364,9 +373,19 @@ function M.loop(title,monitor,collect,interval,opts)
     local stamp=age and (age.."s ago") or "No sample"
     local buttons={{"<","prev"},{">","next"},{observing and "SYNC" or "SCAN","refresh"},{"RATE","rate"}}
     if opts.toggle then buttons[#buttons+1]={opts.toggleLabel(),"toggle",opts.toggleActive and opts.toggleActive()} end
-    if opts.search and not observing then buttons[#buttons+1]={"FIND","search"} end
+    if opts.search and not observing then buttons[#buttons+1]={opts.searchLabel or "FIND","search"} end
     buttons[#buttons+1]={"EXIT","exit"}
+    if help then
+      local info={M.heading(title),{"Arrows: page   R: refresh"},{"Tab: rate   Q: exit"},{"Orange: check device or setup"}}
+      if opts.toggle then info[#info+1]={"S: "..opts.toggleLabel()} end
+      if opts.search then info[#info+1]={"F: "..(opts.searchLabel or "Find")} end
+      local _,targets=M.page(s,"Help",info,0,"Tap BACK or press H",{{"BACK","help"}})
+      hits=targets
+      return
+    end
     offset,hits=M.page(s,title,rows,offset,state.." | "..rate.."s / "..stamp,buttons)
+    local width=s.getSize()
+    if width>=32 then M.button(s,hits,width-2,1,3,"?","help") end
   end
   local function schedule()
     if timer then os.cancelTimer(timer) end
@@ -380,13 +399,14 @@ function M.loop(title,monitor,collect,interval,opts)
       if ev=="timer" and a==timer then timer=nil;poll();schedule();redraw=true
       elseif ev=="key" then
         local map={[keys.q]="exit",[keys.up]="prev",[keys.down]="next",[keys.r]="refresh",[keys.tab]="rate",[keys.s]="toggle",[keys.f]="search"}
-        action=map[a]
+        action=a==keys.h and "help" or map[a]
       elseif ev=="mouse_scroll" and not monitor then action=a<0 and "prev" or "next"
       elseif (ev=="monitor_touch" and a==monitor) or (ev=="mouse_click" and not monitor) then action=M.hit(hits,b,c)
       elseif ev=="peripheral_detach" and a==monitor then break
       elseif ev=="monitor_resize" and a==monitor or ev=="term_resize" and not monitor then redraw=true
       elseif ev=="peripheral" or ev=="peripheral_detach" then poll();schedule();redraw=true end
       if action=="exit" then break
+      elseif action=="help" then help=not help;redraw=true
       elseif action=="prev" or action=="next" then
         local _,h=s.getSize();offset=offset+(action=="prev" and -1 or 1)*math.max(1,h-3);redraw=true
       elseif action=="refresh" then poll();schedule();redraw=true

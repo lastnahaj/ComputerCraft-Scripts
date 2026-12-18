@@ -41,6 +41,7 @@ for _,module in ipairs(modules) do
   local spec=settings.services[id]
   if type(spec)=="table" and spec.enabled==true then
     if id=="restock" then assert(type(spec.bridge)=="string" and spec.bridge~="","Set the restock bridge name") end
+    assert(fs.exists(fs.combine(root,module[2])),"Worker missing from profile: "..id)
     selected[#selected+1]=module
   end
 end

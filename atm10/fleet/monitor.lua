@@ -54,10 +54,14 @@ local function collect()
     else
       local data=report.message
       rows[#rows+1]=UI.row("Link","Online",colors.lime)
-      rows[#rows+1]=UI.row("Fuel",data.fuel)
+      local low=type(data.fuel)=="number" and data.fuel<(tonumber(settings.lowFuel) or 200)
+      rows[#rows+1]=UI.row("Fuel",low and data.fuel.." LOW" or data.fuel,low and colors.orange)
       rows[#rows+1]=UI.row("Inventory slots",data.slots.."/16")
-      if data.job and data.job~="" then rows[#rows+1]=UI.row("Job",data.job) end
+      if data.job and data.job~="" then rows[#rows+1]=UI.row("Job",data.progress==100 and data.job.." DONE" or data.job) end
       if data.progress then rows[#rows+1]=UI.gauge("Progress",data.progress,100) end
+    end
+    if report and report.message.location and report.message.location~="" then
+      rows[#rows+1]=UI.row("Last location",report.message.location)
     end
   end
   return rows

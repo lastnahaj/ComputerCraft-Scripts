@@ -1,5 +1,13 @@
 # IGS Control Suite changelog
 
+## 0.7.0 | Factory Intelligence
+
+- Add Colony Manager, Crafting Center, Chemical Inventory, Power Grid, Production Analytics, Maintenance Center, Logistics Center, Geo Scanner, Environment Station and Factory Planner.
+- Choose an install profile and check space before updating. Both installers verify the same runtime inventory.
+- Save layouts, duplicate or widen widgets, rotate pages and choose the home screen. Add searchable selectors and touch number entry.
+- Record confirmed dispatches, check job identity in Restock and configure thresholds, delays and escalation.
+- Store history in blocks. Add CSV exports, equipment trends, SCADA signal paths, Create targets, fleet locations and saved playlists.
+
 ## 0.6.0 | Factory Operations
 
 - Open Operations from Launcher to arrange seven widgets on independently paged displays. Save sources, device labels, rooms, themes and filters.

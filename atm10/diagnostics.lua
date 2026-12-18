@@ -4,6 +4,7 @@ local root = fs.getDir(shell.getRunningProgram())
 local UI = dofile(fs.combine(root, "lib/panel.lua"))
 local registry = dofile(fs.combine(root, "lib/registry.lua"))
 
+registry.installed(root)
 local showMethods=false
 
 local function collect(devices)
@@ -25,9 +26,25 @@ local function collect(devices)
   return rows
 end
 
-local devices
+local devices,notice
 UI.loop("Diagnostics", monitor, function() devices=registry.scan() end, 30, {
-  view=function() return collect(devices) end,
+  view=function()
+    local rows=collect(devices)
+    if notice then table.insert(rows,1,{notice,colors.orange}) end
+    for _,app in ipairs(registry.apps) do
+      local reason=registry.unavailable(app,root,devices)
+      if reason then rows[#rows+1]=UI.row(app.name,reason,colors.orange) end
+    end
+    return rows
+  end,
+  searchLabel="SAVE",
+  search=function()
+    local report={version=registry.version,devices=devices,unavailable={}}
+    for _,app in ipairs(registry.apps) do report.unavailable[app.id]=registry.unavailable(app,root,devices) end
+    local path="/igs-control-data/diagnostics-"..os.epoch("utc")..".json"
+    local ok=not fs.exists(path) and pcall(dofile(fs.combine(root,"lib/state.lua")).write,path,report)
+    notice=ok and path or "Export failed. Check space"
+  end,
   toggle=function() showMethods=not showMethods end,
   toggleLabel=function() return showMethods and "SUMMARY" or "METHODS" end,
   toggleActive=function() return showMethods end,

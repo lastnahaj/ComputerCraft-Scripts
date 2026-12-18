@@ -1,4 +1,5 @@
 {
+  "lowFuel": 200,
   "modem": "right",
   "turtles": {
     "12": "Quarry Turtle",

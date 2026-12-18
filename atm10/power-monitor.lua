@@ -5,6 +5,7 @@ local filter=args[2] or "all"
 local root=fs.getDir(shell.getRunningProgram())
 local P=dofile(fs.combine(root,"lib/panel.lua"))
 local registry=dofile(fs.combine(root,"lib/registry.lua"))
+local trend=dofile(fs.combine(root,"lib/reactor.lua"))(P,root)
 local function collect()
   local rows={}
   local function add(label,v,c) rows[#rows+1]=P.row(label,v,c) end
@@ -34,6 +35,16 @@ local function collect()
         rows[#rows+1]=P.metric("Measured transfer (FE/t)",rate)
         if m.getTransferRateLimit then add("Transfer limit (FE/t)",P.call(n,"getTransferRateLimit")) end
       end
+      if m.getPressure then add("Pressure (native)",P.call(n,"getPressure")) end
+      if m.getBoilRate or m.getProcessRate or m.getActiveSolars then
+        for _,method in ipairs({"getBoilRate","getMaxBoilRate","getProcessRate","getActiveSolars",
+            "getProductionAmount","getTemperature","getInput","getOutput","getSteam","getWater"}) do
+          if m[method] then
+            local value=P.call(n,method)
+            add(method:sub(4),type(value)=="table" and value.amount or value)
+          end
+        end
+      end
       if fission then
         add("Running",P.call(n,"getStatus"));add("Temperature K",P.call(n,"getTemperature"))
         local damage=P.call(n,"getDamagePercent");add("Damage %",damage,type(damage)=="number" and damage>0 and colors.red or colors.white)
@@ -55,6 +66,7 @@ local function collect()
           if m[f[2]] then add(f[1],P.call(n,f[2])) end
         end
       end
+      if fission or fusion or powah then trend(rows,n,m) end
       rows[#rows+1]={""}
     end
   end

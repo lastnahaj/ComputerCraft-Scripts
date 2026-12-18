@@ -18,6 +18,7 @@ local function transmit()
     slots=slots,
     fuel=turtle.getFuelLevel(),
     job=job and job.label,
+    location=job and job.location,
     progress=job and job.progress,
   })
   if message then

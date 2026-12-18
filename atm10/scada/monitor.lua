@@ -45,23 +45,55 @@ local function read(binding,analog)
   return "Input unavailable",colors.orange
 end
 
+local previous,timeline={},{}
+local page=1
+local latest,diagram
+local function view()
+  if page==1 then return latest end
+  if page==2 then return diagram end
+  local rows={UI.heading("Observed changes / UTC")}
+  for _,event in ipairs(timeline) do rows[#rows+1]=event end
+  if #rows==1 then rows[2]={"No changes observed"} end
+  return rows
+end
 local function collect()
   local bindings,err=readBindings()
-  if not bindings then return {UI.heading("Setup"),{err,colors.orange}} end
+  diagram={UI.heading("Signal paths")}
+  if not bindings then latest={UI.heading("Setup"),{err,colors.orange}};return latest end
   local rows={UI.heading("Annunciator outputs")}
   local configured=0
-  for _,signal in ipairs(signals) do
+  local layout={}
+  for i,signal in ipairs(signals) do
+    local binding=bindings[signal[1]]
+    layout[i]={signal=signal,rank=type(binding)=="table" and tonumber(binding.order) or i}
+  end
+  table.sort(layout,function(a,b) return a.rank<b.rank end)
+  for _,entry in ipairs(layout) do
+    local signal=entry.signal
     local binding=bindings[signal[1]]
     if binding~=nil then
       local value,color=read(binding,signal[3])
       if signal[1]=="R_ACTIVE" and value=="ASSERTED" then value,color="Active",colors.cyan end
-      rows[#rows+1]=UI.row(signal[2],value,color)
+      local key=signal[1]
+      local spec=type(binding)=="table" and binding or {}
+      local label=spec.label or signal[2]
+      if color==colors.orange then value="LINK / "..value end
+      rows[#rows+1]=UI.row(label,value,color)
+      diagram[#diagram+1]={tostring(spec.relay).." ["..tostring(spec.side).."]",colors.cyan}
+      diagram[#diagram+1]=UI.row(" +-> "..key,value,color)
+      if previous[key]~=value then
+        table.insert(timeline,1,UI.row(os.date("!%H:%M:%S",os.epoch("utc")/1000).." "..key,value,color))
+        timeline[65]=nil
+        previous[key]=value
+      end
       configured=configured+1
     end
   end
   if configured==0 then rows[#rows+1]={"No supported outputs configured",colors.orange} end
   rows[#rows+1]={"Use the SCADA Coordinator to confirm alarms.",colors.lightGray}
+  latest=rows
   return rows
 end
 
-UI.loop("Mekanism SCADA",monitor,collect,2,{status="Output monitor"})
+UI.loop("Mekanism SCADA",monitor,collect,2,{status="Output monitor",view=view,
+  toggle=function() page=page%3+1 end,toggleLabel=function() return ({"MAP","LOG","LIVE"})[page] end})

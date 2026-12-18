@@ -1,0 +1,14 @@
+{
+  "cacheSeconds": 5,
+  "eventLimit": 128,
+  "logLimit": 32,
+  "chemicalMinimum": {"mekanism:oxygen": 1000},
+  "grid": [{"peripheral":"energy_detector_0","role":"supply","unit":"FE","factor":1},
+           {"peripheral":"energy_detector_1","role":"demand","unit":"FE","factor":1},
+           {"peripheral":"battery_0","role":"stored","unit":"FE","factor":1}],
+  "lines": [{"peripheral":"speedometer_0","label":"Assembly","rpm":64}],
+  "routes": [{"source":"chest_0","destination":"chest_1","item":"minecraft:glass","limit":64,"maximum":256,"enabled":false}],
+  "plans": [{"label":"Windows","peripheral":"chest_1","item":"minecraft:glass","target":256,"materials":{"minecraft:sand":1}}],
+  "maintenance": [{"peripheral":"energy_detector_0","hours":24}],
+  "reactors": [{"peripheral":"reactor_0","minCoolant":1000}]
+}

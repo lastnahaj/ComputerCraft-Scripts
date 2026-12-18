@@ -34,17 +34,31 @@ local function pending(counts)
   end
 end
 
+local cooldowns={}
 local function targets(settings)
   if type(settings.targets)~="table" then return nil,"Add an item-to-quantity targets object" end
   local ids={}
+  settings.policy={}
   for id,amount in pairs(settings.targets) do
+    if type(amount)=="table" then
+      if not config.amount(amount.minimum) or not config.amount(amount.maximum) or amount.minimum>amount.maximum
+          or not config.amount(amount.priority or 0) or not config.amount(amount.cooldown or 60) then
+        return nil,"Invalid minimum, maximum, priority or cooldown"
+      end
+      settings.policy[id]=amount
+      amount=amount.maximum
+      settings.targets[id]=amount
+    end
     if not config.item(id) or not config.amount(amount) or amount>1000000000 then
       return nil,"Targets require item IDs and whole amounts"
     end
     ids[#ids+1]=id
   end
   if #ids==0 or #ids>128 then return nil,"Configure between 1 and 128 targets" end
-  table.sort(ids)
+  table.sort(ids,function(a,b)
+    local x,y=(settings.policy[a] or {}).priority or 0,(settings.policy[b] or {}).priority or 0
+    return x>y or x==y and a<b
+  end)
   return ids
 end
 
@@ -70,27 +84,38 @@ local function manage(ids,settings,counts,now)
   end
   local review=pending(counts)
   if review then return review end
+  local manual=assert(store.read("/igs-control-data/dispatch.json"))
+  if manual.pending and manual.pending.source==bridge then return "Review manual craft" end
   local methods=UI.methods(bridge)
   local craftable=methods.isCraftable and "isCraftable" or methods.isItemCraftable and "isItemCraftable"
   local crafting=methods.isCrafting and "isCrafting" or methods.isItemCrafting and "isItemCrafting"
   if not methods.craftItem or not craftable or not crafting then return "Bridge cannot verify crafting status" end
   if now<nextAttempt then return "Waiting for the next request window" end
+  local running={}
   if methods.getCraftingTasks then
     local active=UI.call(bridge,"getCraftingTasks")
     if type(active)~="table" then return "Crafting task list unavailable" end
-    if next(active) then return "Waiting for active bridge jobs" end
+    for _,task in pairs(active) do
+      local item=type(task)=="table" and type(task.resource)=="table" and task.resource.name
+      if not config.item(item) then return "Waiting for unidentified bridge job" end
+      running[item]=true
+    end
   end
   for offset=0,#ids-1 do
-    local index=(position+offset-1)%#ids+1
+    local index=next(settings.policy) and offset+1 or (position+offset-1)%#ids+1
     local id=ids[index]
     local deficit=settings.targets[id]-(counts[id] or 0)
-    if deficit>0 then
+    local policy=settings.policy[id] or {}
+    if deficit>0 and not running[id] and (counts[id] or 0)<(policy.minimum or settings.targets[id])
+        and now>=(cooldowns[id] or 0) then
       local filter={name=id}
       local busy=UI.call(bridge,crafting,filter)
       local known=UI.call(bridge,craftable,filter)
       if busy==false and known==true then
+        os._igsStock=nil
         filter.count=math.min(deficit,settings.batch or 64)
         nextAttempt=now+60000
+        cooldowns[id]=now+1000*math.max(60,policy.cooldown or 60)
         position=index%#ids+1
         store.write(ledger,{bridge=bridge,id=id,before=counts[id] or 0,count=filter.count,time=now})
         local result,err=UI.call(bridge,"craftItem",filter)
@@ -113,6 +138,11 @@ end
 local function collect()
   local settings,err=config.read(path)
   if not settings then return {UI.heading("Restocking setup"),{err,colors.orange}},err end
+  if type(settings.targets)=="table" then
+    local copy={}
+    for k,v in pairs(settings.targets) do copy[k]=v end
+    settings={enabled=settings.enabled,batch=settings.batch,targets=copy}
+  end
   if settings.targets==nil and settings.enabled==nil then settings={targets=settings} end
   local ids,problem=targets(settings)
   if not ids then return {{problem,colors.orange}},problem end

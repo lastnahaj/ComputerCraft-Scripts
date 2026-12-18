@@ -1,8 +1,8 @@
-# IGS Control Suite | ATM10 0.6.0
+# IGS Control Suite | ATM10 0.7.0
 
 Copyright © 2026 Infinite Gaming Servers. Project by LastNahaj. Original code and adapted modules retain their individual attribution and license notices; see [UPSTREAM-AUDIT.md](UPSTREAM-AUDIT.md).
 
-IGS Control Suite is 27 in-game applications and views for monitoring and operating an ATM10 facility from an advanced computer or touch display. It is Lua for the existing CC:Tweaked computers, not a new Minecraft mod. Use Diagnostics for plugged-in devices; use Coverage to see advertised machine support and the Services readiness view.
+IGS Control Suite includes 37 in-game applications and views for monitoring and operating an ATM10 facility from an advanced computer or touch display. It is Lua for the existing CC:Tweaked computers, not a new Minecraft mod. Use Diagnostics for plugged-in devices; use Coverage to see advertised machine support and the Services readiness view.
 
 ## Target
 
@@ -11,6 +11,12 @@ IGS Control Suite is 27 in-game applications and views for monitoring and operat
 - Advanced Peripherals **0.8.2a** is required only for views depending on its exposed devices (ME/RS bridges, Colony Integrator, Flow Meters or Site Sensors, and optional chat notification). Mekanism, Powah, Create and reactor integrations require their respective pack mods and connected peripherals. See [coverage](../docs/coverage.md).
 - Factory History can optionally retain fluid and chemical samples from matching AP detectors. Measured zeroes are kept; missing samples are not filled in. See [the configuration and rollback instructions](../docs/factory.md#factory-history).
 - Real CraftOS-PC **2.8.3** testing checks file operations, setup, service startup/stop, configuration isolation, installation and rollback. This is an emulator, not Minecraft.
+
+## Factory Intelligence
+
+Both installers default to Complete. Pass `minimal`, `monitoring`, `automation`, `colony` or `media` to select a smaller installation. Run the installer with `space monitoring` to check its requirements. A profile replaces the current program selection. Keep the data folder with its history blocks and dispatch ledger.
+
+Use **OPS → Settings → Module settings → factory** for grid meters, routes, targets and inspection intervals. Verify each device on your network. Logistics requires an enabled route and a separate confirmation per move. Confirmed crafting requests can consume resources. Inspect uncertain outcomes before clearing holds. [Factory Intelligence guide](../docs/intelligence.md)
 
 ## Factory Operations
 
@@ -36,6 +42,6 @@ The installer avoids editing startup, persistent configuration or machines. The 
 
 ## Update and rollback
 
-Exit running apps on the computer and run `igs-control/services.lua stop` if a supervisor is running. Back up `/igs-control-data` and startup before updating. The new installer stages all runtime files before replacing `/igs-control`, keeps the prior application folder at `/igs-control.backup`, and does not migrate or delete settings. If an old backup already exists, preserve it under a different name before the next upgrade. If a new app fails, stop background services and run the downloaded installer with `rollback`. It restores the previous app folder and preserves the displaced folder; it does not undo world changes, automation actions or any manual configuration edits. Never use an old beta installer to look for v0.4.0 media or coverage.
+Exit running apps on the computer and run `igs-control/services.lua stop` if a supervisor is running. Back up `/igs-control-data` and startup before updating. The new installer stages the selected runtime files before replacing `/igs-control`, keeps the prior application folder at `/igs-control.backup`, and does not migrate or delete settings. If an old backup already exists, preserve it under a different name before the next upgrade. If a new app fails, stop background services and run the downloaded installer with `rollback`. It restores the previous app folder and preserves the displaced folder; it does not undo world changes, automation actions or any manual configuration edits. Never use an old beta installer to look for v0.4.0 media or coverage.
 
 To reproduce tests and verify limits, read the repository [validation guide](../docs/validation.md). No production deployment or runtime world changes are part of the distribution.

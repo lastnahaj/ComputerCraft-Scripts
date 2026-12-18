@@ -12,6 +12,7 @@ local queue, queueSelection, runIndex = {}, 1, nil
 local view, query, draft, symbols = "catalog", "", nil, false
 local queueLimit, searchLimit, requestLimit = 16, 64, 4
 local report, active, running = "", nil, true
+local repeatQueue=false
 local speakerProblem
 local sampleChunk, byteLimit = 12000, 16*1024*1024 -- 96,000 samples / 2s
 local function close(f) if f then pcall(f.close) end end
@@ -267,6 +268,7 @@ local function draw(full)
       end
     end
     if inQueue then
+      UI.button(screen,hit,w-8,1,9,"LISTS","lists",true)
       UI.footer(screen,hit,{{"REMOVE","queue_remove"},{"CLEAR","queue_clear"}},h-1)
       UI.footer(screen,hit,{{"<","prev"},{">","next"},{"START","start_queue"},{"BACK","back"}})
     else
@@ -453,6 +455,7 @@ end
 
 finishCurrent=function(message)
   if runIndex and queue[runIndex+1] then playQueued(runIndex+1)
+  elseif runIndex and repeatQueue and #queue>0 then playQueued(1)
   else abort(runIndex and "Queue finished" or message) end
   draw(true)
 end
@@ -486,6 +489,41 @@ local function searchAction(action)
   end
 end
 
+local function playlists()
+  local store=dofile(fs.combine(root,"lib/state.lua"))
+  local path="/igs-control-data/playlists.json"
+  local lists=assert(store.read(path))
+  local menu=dofile(fs.combine(root,"lib/console.lua"))(UI,screen,name)
+  menu.push("Playlists",function(row)
+    row("Repeat  "..(repeatQueue and "ON" or "OFF"),function() repeatQueue=not repeatQueue end)
+    row("Shuffle",function()
+      for i=#queue,2,-1 do local j=math.random(i);queue[i],queue[j]=queue[j],queue[i] end
+      queueSelection=1;menu.done=true
+    end)
+    for i=1,5 do
+      local key="List "..i
+      row("Save  /  "..key,function()
+        menu.confirm("Save "..key,function() lists[key]=queue;store.write(path,lists);menu.done=true end)
+      end)
+      if lists[key] then
+        row("Load  /  "..key,function()
+          local saved=lists[key]
+          assert(#saved<=queueLimit,"List too long")
+          for _,id in ipairs(saved) do assert(byId[id],"Missing media. Rescan first") end
+          queue,queueSelection=saved,1
+          menu.done=true
+        end)
+      end
+    end
+  end)
+  while not menu.done do
+    menu.draw()
+    local ev,a,b,c=os.pullEvent()
+    if ev=="peripheral_detach" and a==name then running=false;return end
+    local ok,err=pcall(menu.event,ev,a,b,c)
+    if not ok then menu.message=tostring(err) end
+  end
+end
 local function event(e,a,b,c)
   if e=="terminate" or e=="peripheral_detach" and name and a==name then running=false;return end
   if e=="http_success" or e=="http_failure" then
@@ -545,6 +583,7 @@ local function event(e,a,b,c)
     elseif a==keys.r then action="scan"
     elseif a==keys.tab then action="find"
     elseif a==keys.a then action="add"
+    elseif a==keys.l and view=="queue" then action="lists"
     elseif a==keys.e then action="queue"
     elseif a==keys.delete then action="queue_remove"
     elseif a==keys.left then action="queue_prev"
@@ -568,7 +607,8 @@ local function event(e,a,b,c)
     if action=="scan" then catalog()
     elseif action=="queue" then view="queue";report=""
     elseif view=="queue" then
-      if delta~=0 then queueSelection=limitSelection(queueSelection+delta,#queue);report=""
+      if action=="lists" then playlists()
+      elseif delta~=0 then queueSelection=limitSelection(queueSelection+delta,#queue);report=""
       elseif action=="start_queue" then
         if #queue>0 then playQueued(queueSelection) else report="Queue is empty" end
       elseif action=="queue_remove" and queue[queueSelection] then

@@ -25,6 +25,25 @@ return function(UI,screen,monitor)
       end
     end)
   end
+  function M.search(title,choices,select)
+    local query=""
+    M.push(title,function(row)
+      local found=0
+      for _,choice in ipairs(choices) do
+        if choice:lower():find(query,1,true) then
+          row(choice,function() M.back();select(choice) end)
+          found=found+1
+          if found>=128 then row("Type to narrow results");break end
+        end
+      end
+    end)
+    top().input=function(value)
+      if value==false then query=query:sub(1,-2)
+      elseif value then query=(query..value:lower()):sub(1,80) end
+      if value~=nil then top().index=1 end
+      return query
+    end
+  end
   function M.edit(title,initial,save,min,max)
     local numeric=type(initial)=="number"
     local buffer=tostring(initial or "")
@@ -47,6 +66,7 @@ return function(UI,screen,monitor)
       end
       row("Cancel",M.back)
     end)
+    top().numeric=numeric
     top().input=function(value)
       if value==false then buffer=buffer:sub(1,-2)
       elseif value then buffer=(buffer..value:gsub("[^ -~]","")):sub(1,128) end
@@ -60,10 +80,17 @@ return function(UI,screen,monitor)
     hits={}
     if w<16 or h<6 then UI.line(screen,1,"Resize or Q");return end
     local rows={}
-    view.build(function(label,fn) rows[#rows+1]={label,fn} end)
+    view.build(function(label,fn,tone) rows[#rows+1]={label,fn,tone} end)
     if #rows==0 then rows[1]={"No entries"} end
     local width=w>=62 and 16 or 0
-    local height=h-3
+    local pad=view.numeric and w>=22 and h>=8
+    local height=h-3-(pad and 2 or 0)
+    if pad then
+      for i=0,9 do
+        local size=math.floor(w/5)
+        UI.button(screen,hits,1+i%5*size,h-2+math.floor(i/5),size,tostring(i),"digit"..i)
+      end
+    end
     view.index=math.min(#rows,math.max(1,view.index))
     local offset=math.floor((view.index-1)/height)*height
     UI.band(screen,1," IGS  /  "..view.title,colors.white,colors.blue)
@@ -73,12 +100,12 @@ return function(UI,screen,monitor)
     if not M.message then UI.put(screen,w-#position+1,2,position,colors.lightGray,colors.blue) end
     if width>0 then
       for i,entry in ipairs(stack) do
-        if i<=height then UI.strip(screen,1,i+2,width-1," "..entry.title,colors.cyan,colors.brown) end
+        if i<=height then UI.button(screen,hits,1,i+2,width-1,entry.title,"level"..i,i==#stack) end
       end
     end
     for i=1,height do
       local item=rows[offset+i]
-      if item then UI.menuRow(screen,hits,width+1,i+2,w-width,item[1],offset+i,offset+i==view.index) end
+      if item then UI.menuRow(screen,hits,width+1,i+2,w-width,item[1],offset+i,offset+i==view.index,item[3]) end
     end
     UI.footer(screen,hits,{{"<","prev"},{">","next"},{#stack>1 and "BACK" or "EXIT","back"},{"OK","ok",true}})
     view.rows,view.height=rows,height
@@ -102,12 +129,24 @@ return function(UI,screen,monitor)
     elseif event=="mouse_scroll" and not monitor then action=a>0 and "down" or "up"
     else return false end
     M.message=nil
-    if action=="back" then M.back()
+    if type(action)=="string" and action:match("^digit") then view.input(action:sub(-1))
+    elseif type(action)=="string" and action:match("^level") then
+      while #stack>tonumber(action:sub(6)) do M.back() end
+    elseif action=="back" then M.back()
     elseif view.rows then
       if type(action)=="number" then view.index=action;action="ok" end
       if action=="ok" then
         local item=view.rows[view.index]
-        if item and item[2] then item[2]() elseif item then M.message=item[1] end
+        if item and item[2] then item[2]()
+        elseif item then
+          local width=screen.getSize()-3
+          if #item[1]<=width then M.message=item[1]
+          else
+            M.push("Details",function(row)
+              for i=1,#item[1],width do row(item[1]:sub(i,i+width-1)) end
+            end)
+          end
+        end
       elseif action=="down" then view.index=view.index+1
       elseif action=="up" then view.index=view.index-1
       elseif action=="prev" then view.index=view.index-view.height

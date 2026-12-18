@@ -12,6 +12,8 @@ local service=not IGS_SERVICE and os._igsServices and os._igsServices.alerts
 local journal, journalError
 local states,events,pending,since={},{},{},{}
 local nextMessage=0
+local waiting,repeated,critical={},{},{}
+local limit=store.limit and store.limit('eventLimit',128,512) or 128
 local dirty,showHistory=false,false
 local currentRows={}
 local function loadJournal()
@@ -26,6 +28,7 @@ if not service then
   if journal then
     states,events=journal.states or {},journal.events or {}
     pending,since=journal.pending or {},journal.since or {}
+    repeated,critical=journal.repeated or {},journal.critical or {}
     nextMessage=tonumber(journal.nextMessage) or 0
     if type(pending)~="table" or type(since)~="table" then error("Invalid alert queue") end
   end
@@ -35,7 +38,7 @@ local function record(label,active,now,detail,severity)
   if states[label]~=active and (active or states[label]==true) then
     events[#events+1]={label=label,active=active,time=now,detail=detail,severity=severity}
     since[label]=active and now or nil
-    if #events>128 then table.remove(events,1) end
+    while #events>limit do table.remove(events,1) end
     dirty=true
   end
   if states[label]==nil then dirty=true end
@@ -88,7 +91,7 @@ local function evaluate(rule,cache)
   end
   if rule.kind=="stock" then
     if not config.item(rule.item) then return nil,"Set an item ID" end
-    if not cache[name] then cache[name]={storage.snapshot(UI,name)} end
+    if not cache[name] then cache[name]={storage.snapshot(UI,name,true)} end
     local snapshot=cache[name][1]
     if not snapshot then return nil,cache[name][2] end
     local count=snapshot[rule.item] or 0
@@ -116,7 +119,7 @@ local function notify(chat,messages,now,cleared)
   nextMessage,dirty=now+30000,true
   local message, sent = cleared and "Cleared: " or "Active: ", {}
   for _,label in ipairs(messages) do
-    local entry=(#sent>0 and ", " or "")..label
+    local entry=(#sent>0 and ", " or "")..(critical[label] and "URGENT " or "")..label
     if #message+#entry>200 then break end
     message=message..entry
     sent[#sent+1]=label
@@ -129,7 +132,7 @@ local function notify(chat,messages,now,cleared)
     ok=UI.call(chat.peripheral,"sendMessage",message,{player=chat.player,prefix="IGS"})
   end
   if ok~=true then return "Chat send unavailable or rejected" end
-  for _,label in ipairs(sent) do pending[label]=nil end
+  for _,label in ipairs(sent) do pending[label]=nil;repeated[label]=now end
   return "Chat sent"
 end
 
@@ -151,12 +154,37 @@ local function collect()
   local controls=store.read(fs.combine(fs.getDir(path),"notifications.json"))
   local activeCount,validCount=0,0
   local now=os.epoch("utc")
+  local results={}
+  for _,rule in ipairs(settings.rules) do results[rule.label]={evaluate(rule,cache)} end
   for _,rule in ipairs(settings.rules) do
-    local active,detail=evaluate(rule,cache)
+    local key=rule.label
+    local active,detail=table.unpack(results[key],1,2)
+    if active==nil and rule.warnUnknown then active=true;detail="Unreliable sensor / "..(detail or "Unknown") end
+    if rule.dependsOn and rule.dependsOn~="" then
+      local parent=results[rule.dependsOn]
+      if not parent or parent[1]==nil then active=nil;detail="Check "..rule.dependsOn
+      elseif parent[1]==false then active=false;detail="Dependency clear" end
+    end
+    if active and not states[key] and config.amount(rule.delay) and rule.delay>0 then
+      waiting[key]=waiting[key] or now
+      if now-waiting[key]<rule.delay*1000 then active=nil;detail="Pending delay" end
+    else waiting[key]=nil end
     if active==true then
+      if states[key] and since[key] then
+        if config.amount(rule.escalate) and rule.escalate>0 and not critical[key]
+            and now-since[key]>=rule.escalate*1000 then
+          critical[key],pending[key],dirty=true,true,true
+        end
+        if config.amount(rule.repeatSeconds) and rule.repeatSeconds>=30 and not pending[key]
+            and now-(repeated[key] or since[key])>=rule.repeatSeconds*1000
+            and not (controls and controls.ack and controls.ack[key]==since[key]) then
+          pending[key],dirty=true,true
+        end
+      end
       activeCount=activeCount+1
       if states[rule.label]~=true then pending[rule.label]=true end
     elseif active==false then
+      critical[key],repeated[key]=nil,nil
       if states[rule.label] and type(settings.chat)=="table" and settings.chat.recovery==true then pending[rule.label]="clear"
       elseif pending[rule.label]~="clear" then pending[rule.label]=nil end
     end
@@ -171,12 +199,12 @@ local function collect()
         else pending[rule.label],dirty=nil,true end
       end
     end
-    local status=active==nil and "Unknown" or active and "ALERT" or "Clear"
+    local status=active==nil and "Unknown" or critical[key] and "URGENT" or active and "ALERT" or "Clear"
     local color=active==nil and colors.orange or active and colors.red or colors.lightGray
     rows[#rows+1]=UI.row(rule.label,status..(detail and " | "..detail or ""),color)
   end
   for label in pairs(states) do
-    if not labels[label] then states[label],pending[label],since[label]=nil,nil,nil;dirty=true end
+    if not labels[label] then repeated[label],critical[label]=nil,nil;states[label],pending[label],since[label]=nil,nil,nil;dirty=true end
   end
   if type(settings.chat)~="table" or settings.chat.enabled~=true then
     if next(pending) then pending,dirty={},true end
@@ -189,7 +217,7 @@ local function collect()
   rows[#rows+1]=UI.row("Notifications",status)
   if dirty and not journalError then
     local ok,err=pcall(store.write,journalPath,{states=states,events=events,pending=pending,
-      since=since,nextMessage=nextMessage})
+      since=since,nextMessage=nextMessage,repeated=repeated,critical=critical})
     if ok then dirty=false else rows[#rows+1]={tostring(err),colors.orange} end
   end
   if journalError then rows[#rows+1]={journalError,colors.orange} end

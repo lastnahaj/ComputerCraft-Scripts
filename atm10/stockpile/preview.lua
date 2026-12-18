@@ -15,6 +15,7 @@ assert(type(targets)=="table","Targets must be a JSON object")
 if targets.targets~=nil then targets=assert(type(targets.targets)=="table" and targets.targets,"Invalid targets object") end
 local keysList={}
 for id,count in pairs(targets) do
+  if type(count)=="table" then count=count.maximum;targets[id]=count end
   assert(type(id)=="string" and id:match("^[%w_.-]+:[%w_./-]+$"),"Invalid registry ID")
   assert(type(count)=="number" and count>=0 and count<=1e9 and count%1==0,"Invalid target")
   keysList[#keysList+1]=id

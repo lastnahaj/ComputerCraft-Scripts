@@ -6,6 +6,7 @@ if name == "" then name = nil end
 local root = fs.getDir(shell.getRunningProgram())
 local UI = dofile(fs.combine(root, "lib/panel.lua"))
 local registry = dofile(fs.combine(root, "lib/registry.lua"))
+registry.installed(root)
 local preferences = dofile(fs.combine(root, "lib/preferences.lua"))
 local state = dofile(fs.combine(root,"lib/state.lua"))
 local settingsPath="/igs-control-data/operations.json"
@@ -76,6 +77,9 @@ local descriptions={
   restock="Craft to stock targets", fluids="Tanks and coolant",
   alerts="Factory conditions", create="Trains and kinetics",
   orbAutomation="Recipe queue", history="Saved power and output", fleet="Turtle job status",
+  town="Citizens and work orders",craft="Recipes and jobs",chemicals="Reserve levels",grid="Supply and demand",
+  analytics="Trends and CSV",maintenance="Faults and downtime",logistics="Capped transfers",
+  geo="Chunk ore survey",environment="Climate and daylight",planner="Targets and materials",
   media="Music and monitor movies",
 }
 local function layout()
@@ -322,7 +326,7 @@ end
 
 local function arguments(app)
   local monitor = name or ""
-  if app.mode=="worksite" then return {monitor,app.id} end
+  if app.mode=="worksite" or app.mode=="intelligence" then return {monitor,app.id} end
   if app.mode=="stock" or app.mode=="storage" or app.mode=="restock" then
     local bridge = choose("Storage bridge",registry.candidates(devices,app.requirements[1].matches))
     if not bridge then return end
@@ -418,6 +422,15 @@ local function run()
   scan()
   filterApps()
   draw()
+  if options.home=="Dashboard" or options.home=="Operations" then
+    shell.execute(fs.combine(root,"operations.lua"),name or "",options.home=="Dashboard" and "wall" or "launcher")
+    if os._igsLauncherChanged then os._igsLauncherChanged=nil;return end
+    options=state.read(settingsPath) or {}
+    restore()
+    os._igsTheme=options.theme
+    restore=UI.applyPalette(screen)
+    scan();filterApps();draw()
+  end
   local timer=os.startTimer and os.startTimer(15)
   while true do
     local event,a,x,y = os.pullEvent()

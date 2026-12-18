@@ -18,7 +18,7 @@ function M.layout(displays,name)
 end
 
 local function history(UI,store,channel)
-  local saved=assert(store.read("/igs-control-data/history-state.json"))
+  local saved=assert(store.history())
   local names={}
   for id in pairs(saved) do names[#names+1]=id end
   table.sort(names)
@@ -77,7 +77,7 @@ function M.reader(UI,registry,store,storage,devices,labels)
       if registry.energyMeter(source) then return ratio(read("getTransferRate"),nil," FE/t") end
       return ratio(read("getEnergy"),UI.first(name,{"getEnergyCapacity","getMaxEnergy"})," native")
     elseif kind=="Storage" then
-      local counts,problem=storage.snapshot(UI,name)
+      local counts,problem=storage.snapshot(UI,name,true)
       if not counts then return problem,alias,colors.orange end
       local total=0
       for _,count in pairs(counts) do total=total+count end
@@ -115,16 +115,23 @@ function M.draw(UI,screen,profile,page,read,name,interactive)
   if w<15 or h<6 then UI.line(screen,1,"Resize display");return hits,1 end
   local max=math.max(1,math.floor(w/22))
   local cols=math.min(max,profile.columns>0 and profile.columns or 3)
-  local count=cols*math.floor((h-2)/4)
-  local pages=math.max(1,math.ceil(#profile.widgets/count))
-  page=(page-1)%pages+1
-  UI.band(screen,1,(" IGS  %d/%d   %s"):format(page,pages,name),colors.cyan,colors.blue)
-  for slot=0,count-1 do
-    local kind=profile.widgets[(page-1)*count+slot+1]
-    if not kind then break end
+  local pages,used={{}},0
+  local capacity=cols*math.floor((h-2)/4)
+  for _,key in ipairs(profile.widgets) do
+    local span=math.min(cols,(profile.sizes or {})[key] or 1)
+    if used%cols+span>cols then used=used+cols-used%cols end
+    if used+span>capacity then pages[#pages+1]={};used=0 end
+    table.insert(pages[#pages],{key,used,span})
+    used=used+span
+  end
+  page=(page-1)%#pages+1
+  UI.band(screen,1,(" IGS  %d/%d   %s"):format(page,#pages,name),colors.cyan,colors.blue)
+  for _,item in ipairs(pages[page]) do
+    local key,slot,span=table.unpack(item)
+    local kind=key:match("^[^#]+")
     local x,y=math.floor(slot%cols*w/cols)+1,2+4*math.floor(slot/cols)
-    local width=math.floor(w/cols)-1
-    local value,note,tone,fraction=read(kind,profile.sources[kind])
+    local width=math.floor(w/cols*span)-1
+    local value,note,tone,fraction=read(kind,profile.sources[key])
     UI.card(screen,x,y,width,kind,value,note,tone or colors.cyan)
     if fraction then
       UI.strip(screen,x,y+3,width,"",colors.white,colors.brown)

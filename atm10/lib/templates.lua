@@ -9,4 +9,5 @@ return {
   {"scada","scada/example.json","scada.json"},
   {"services","services.example.json","services.json"},
   {"turtle-job","fleet/job.example.json","turtle-job.json"},
+  {"factory","factory.example.json","factory.json"},
 }

@@ -8,6 +8,12 @@ return function(ctx)
   local function validate()
     local manifest=assert(ctx.config.read(fs.combine(ctx.root,"lib/manifest.json")))
     local checksum=dofile(fs.combine(ctx.root,"lib/checksum.lua"))()
+    local marker=fs.open(fs.combine(ctx.root,".profile"),"r")
+    if marker then
+      local profile=marker.readAll();marker.close()
+      local profiles=dofile(fs.combine(ctx.root,"lib/profiles.lua"))
+      for name in pairs(manifest) do if not profiles.includes(profile,name) then manifest[name]=nil end end
+    end
     local missing={}
     for _,name in ipairs(ctx.sorted(manifest)) do
       local f=fs.open(fs.combine(ctx.root,name),"rb")
@@ -40,11 +46,11 @@ return function(ctx)
           local path="/"..file
           row(file,function()
             C.push(file,function(option)
-              for _,action in ipairs({"Install","Rollback"}) do
+              for _,action in ipairs({"Install","Rollback","minimal","monitoring","automation","colony","media"}) do
                 option(action,function()
                   C.confirm(action.." via "..file,function()
                     idle()
-                    ctx.runInstaller={path,action=="Rollback" and "rollback" or nil}
+                    ctx.runInstaller={path,action~="Install" and action:lower() or nil}
                     C.done=true
                   end)
                 end)
@@ -106,6 +112,24 @@ return function(ctx)
         end)
       end)
       row("Free bytes  "..tostring(fs.getFreeSpace("/")))
+      local function size(path)
+        if not fs.isDir(path) then return math.max(500,fs.getSize(path)) end
+        local bytes=500
+        for _,key in ipairs(fs.list(path)) do bytes=bytes+size(fs.combine(path,key)) end
+        return bytes
+      end
+      row("Check storage use",function()
+        local result={}
+        for _,suffix in ipairs({"","-data",".backup",".rollback",".stage",".offline-stage"}) do
+          local path=base..suffix
+          if fs.exists(path) then result[#result+1]=path.."  "..size(path).." B" end
+        end
+        C.push("Drive",function(line)
+          for _,label in ipairs(result) do line(label) end
+          line("Archive preserves files. To reclaim space,")
+          line("move verified backups to another drive.")
+        end)
+      end)
       for _,suffix in ipairs({".backup",".rollback",".stage",".offline-stage"}) do
         local path=base..suffix
         if fs.isDir(path) then

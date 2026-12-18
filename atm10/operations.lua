@@ -4,6 +4,7 @@ if monitor=="" then monitor=nil end
 local root=fs.getDir(shell.getRunningProgram())
 local function lib(name) return dofile(fs.combine(root,"lib/"..name..".lua")) end
 local UI,registry,store,board=lib("panel"),lib("registry"),lib("state"),lib("dashboard")
+registry.installed(root)
 local screen=UI.open(monitor)
 local C=lib("console")(UI,screen,monitor)
 local data="/igs-control-data/"
@@ -18,7 +19,7 @@ local function sorted(map)
   table.sort(keys)
   return keys
 end
-local ctx={console=C,registry=registry,root=root,store=store,config=lib("config"),storage=lib("storage"),
+local ctx={ui=UI,console=C,registry=registry,root=root,store=store,config=lib("config"),storage=lib("storage"),
   scan=registry.scan,sorted=sorted,templates=lib("templates")}
 local modules,maintenance=lib("settings")(ctx),lib("maintenance")(ctx)
 local function save()
@@ -74,7 +75,9 @@ local function layout(name)
     options.displays[name]=profile
     save()
   end
+  profile.sizes=profile.sizes or {}
   local function widget(kind,index)
+    local base=kind:match("^[^#]+")
     C.push(kind,function(row)
       if index>1 then
         row("Move up",function()
@@ -91,22 +94,33 @@ local function layout(name)
         end)
       end
       if #profile.widgets>1 then row("Hide",function() table.remove(profile.widgets,index);commit();C.back() end) end
-      if board.matches[kind] or kind=="History" then
+      if board.matches[base] or base=="History" then
         row("Source  /  "..(profile.sources[kind] or "Auto"),function()
           local choices={"Auto"}
-          if kind=="History" then
+          if base=="History" then
             for _,id in ipairs(sorted(assert(store.read(data.."history-state.json")))) do choices[#choices+1]=id end
           else
             for _,d in ipairs(registry.scan()) do
-              if board.matches[kind](d,registry) then choices[#choices+1]=d.name end
+              if board.matches[base](d,registry) then choices[#choices+1]=d.name end
             end
           end
-          C.pick("Select source",choices,function(choice)
+          C.search("Select source",choices,function(choice)
             profile.sources[kind]=choice~="Auto" and choice or nil
             commit()
           end)
         end)
       end
+      row("Width  "..(profile.sizes[kind] or 1),function()
+        profile.sizes[kind]=(profile.sizes[kind] or 1)%3+1;commit()
+      end)
+      row("Duplicate",function()
+        assert(#profile.widgets<32,"32 widgets maximum")
+        local n=2
+        while table.concat(profile.widgets,"|"):find(base.."#"..n,1,true) do n=n+1 end
+        local key=base.."#"..n
+        profile.sources[key]=profile.sources[kind]
+        table.insert(profile.widgets,index+1,key);commit();C.back()
+      end)
     end)
   end
   C.push(name,function(row)
@@ -125,6 +139,21 @@ local function layout(name)
       if not visible[kind] then row("+ "..kind,function() table.insert(profile.widgets,kind);commit() end) end
     end
     row("Open dashboards",start)
+    row("Rotate pages  "..(profile.rotate and "ON" or "OFF"),function() profile.rotate=not profile.rotate;commit() end)
+    row("Save layout as",function()
+      C.edit("Profile name","",function(label)
+        options.profiles=options.profiles or {}
+        assert(label~="" and not options.profiles[label] and #sorted(options.profiles)<16,"Choose a new name (16 max)")
+        options.profiles[label]=textutils.unserializeJSON(textutils.serializeJSON(profile));save()
+      end)
+    end)
+    row("Load saved layout",function()
+      C.pick("Profiles",sorted(options.profiles or {}),function(label)
+        local saved=textutils.unserializeJSON(textutils.serializeJSON(options.profiles[label]))
+        saved.enabled=profile.enabled
+        profile=saved;commit()
+      end)
+    end)
   end)
 end
 local function displays()
@@ -205,7 +234,7 @@ local function notifications()
       if journal.states[label] then
         count=count+1
         local time=(journal.since or {})[label] or 0
-        local level=(latest[label] or {}).severity or "warning"
+        local level=(journal.critical or {})[label] and "critical" or (latest[label] or {}).severity or "warning"
         local ack=controls.ack[label]==time
         row((ack and "ACK  " or "! ")..level.." / "..label,function()
           controls.ack[label]=not ack and time or nil
@@ -233,7 +262,7 @@ local function settings()
     row("Launcher  /  "..(options.display or "Terminal"),function()
       local choices={"Terminal"}
       for _,d in ipairs(registry.scan()) do if d.types.monitor then choices[#choices+1]=d.name end end
-      C.pick("Launcher",choices,function(value) options.display=value~="Terminal" and value or nil;save() end)
+      C.search("Launcher",choices,function(value) options.display=value~="Terminal" and value or nil;save() end)
     end)
     for _,pair in ipairs({{"compact","Compact list"},{"remember","Remember filters"}}) do
       local key=pair[1]
@@ -244,6 +273,9 @@ local function settings()
       end)
     end
     row("Module settings",modules)
+    row("Home  /  "..(options.home or "Launcher"),function()
+      C.pick("Home",{"Launcher","Dashboard","Operations"},function(home) options.home=home;save() end)
+    end)
     row("Kiosk refresh  "..(options.interval or 10).."s",function()
       C.edit("Refresh seconds",options.interval or 10,function(n) options.interval=n;save() end,5,300)
     end)
@@ -271,7 +303,7 @@ C.push("Operations",function(row)
   row("Settings",settings)
   row("Updates and recovery",maintenance)
 end)
-if mode=="wizard" then wizard() elseif mode=="kiosk" then start() end
+if mode=="wizard" then wizard() elseif mode=="kiosk" or mode=="wall" then start() end
 
 local function run()
   local timer
@@ -287,6 +319,9 @@ local function run()
     redraw=false
     if event=="peripheral_detach" and a==monitor then break end
     if event=="timer" and a==timer then
+      for name,out in pairs(outputs) do
+        if board.layout(options.displays,name).rotate then out.page=out.page+1 end
+      end
       timer,read=nil,nil
       redraw=active
     elseif event=="term_resize" or event=="monitor_resize" or event=="peripheral" or event=="peripheral_detach" then
@@ -324,5 +359,5 @@ if ctx.runInstaller then
   if os._igsServices or next(os._igsAutomationOwners or {}) then error("Stop services first") end
   assert(shell.run(table.unpack(ctx.runInstaller)),"Installer did not finish")
   print("Exit and reopen the launcher.")
-  if mode=="launcher" then os._igsLauncherChanged=true end
+  if mode=="launcher" or mode=="wall" then os._igsLauncherChanged=true end
 end

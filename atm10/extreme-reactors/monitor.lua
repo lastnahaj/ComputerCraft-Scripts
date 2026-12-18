@@ -5,6 +5,7 @@
 local monitor=(...); if monitor=="" then monitor=nil end
 local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local P=dofile(fs.combine(root,"lib/panel.lua"))
+local trend=dofile(fs.combine(root,"lib/reactor.lua"))(P,root)
 local function collect()
   local rows={}
   local function add(label,v) rows[#rows+1]=P.row(label,v) end
@@ -13,6 +14,7 @@ local function collect()
       rows[#rows+1]=P.heading(title.." | "..n)
       for _,f in ipairs(fields) do add(f[1],P.first(n,f[2])) end
       local buffer=P.gauge("Buffer",P.first(n,{"getEnergyStored"}),P.first(n,{"getEnergyCapacity","getEnergyStoredMax"}))
+      if title=="REACTOR" then trend(rows,n,P.methods(n)) end
       buffer.cardLabel=n
       rows[#rows+1]=buffer
       rows[#rows+1]={""}

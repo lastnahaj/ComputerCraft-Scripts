@@ -1,4 +1,4 @@
-local R = {version = "0.6.0"}
+local R = {version = "0.7.0"}
 
 local function hasType(device, ...)
   for _, kind in ipairs({...}) do
@@ -26,11 +26,12 @@ function R.power(device, profile)
   local fusion = key:find("fusion", 1, true)
   local induction = key:find("induction", 1, true)
   local turbine = key:find("turbine", 1, true)
+  local process = m.getBoilRate or m.getProcessRate and m.getCoils or m.getActiveSolars and m.getProductionAmount
   if profile == "powah" then return powah end
   if profile == "mekanism" then
-    return fission or fusion or induction or turbine or key:find("mekanism", 1, true)
+    return process or fission or fusion or induction or turbine or key:find("mekanism", 1, true)
   end
-  return powah or fission or fusion or induction or turbine
+  return process or m.getPressure or powah or fission or fusion or induction or turbine
     or R.energyMeter(device) or (m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy))
 end
 
@@ -132,6 +133,38 @@ R.apps = {
   {id="fleet", name="IGS Turtle Fleet", category="System Tools", path="fleet/monitor.lua"},
   {id="media", name="IGS Media Room", category="Media", path="media.lua"},
 }
+
+local function add(id,name,category,method)
+  local requirements
+  if method then
+    requirements={requirement("Connect a device with "..method,function(d) return d.methods[method] end)}
+  end
+  R.apps[#R.apps+1]={id=id,name="IGS "..name,category=category,path="intelligence.lua",
+    mode="intelligence",requirements=requirements}
+end
+add("town","Colony Manager","System Tools","getCitizenCount")
+add("craft","Crafting Center","Automation","getCraftableItems")
+add("chemicals","Chemical Inventory","Storage","getChemicals")
+add("grid","Power Grid","Energy")
+add("analytics","Production Analytics","Resource Production")
+add("maintenance","Maintenance Center","System Tools")
+add("logistics","Logistics Center","Automation","pushItems")
+add("geo","Geo Scanner","Resource Production","chunkAnalyze")
+add("environment","Environment Station","System Tools","getDimension")
+add("planner","Factory Planner","Resource Production")
+
+function R.installed(root)
+  local path=fs.combine(root,".profile")
+  if not fs.exists(path) then return end
+  local f=assert(fs.open(path,"r"))
+  local profile=f.readAll();f.close()
+  local skip=profile=="monitoring" and {craft=true,logistics=true}
+    or profile=="colony" and {craft=true,logistics=true,grid=true,chemicals=true,analytics=true,geo=true,environment=true}
+    or {}
+  for i=#R.apps,1,-1 do
+    if skip[R.apps[i].id] or not fs.exists(fs.combine(root,R.apps[i].path)) then table.remove(R.apps,i) end
+  end
+end
 
 function R.describe(name)
   local kinds={peripheral.getType(name)}

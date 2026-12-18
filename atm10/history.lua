@@ -27,6 +27,16 @@ local function sample(channel)
   elseif channel.kind=="energy" then
     return UI.call(name,"getEnergy")
   end
+  if channel.kind=="chemical-stock" then
+    local list=UI.call(name,"getChemicals",{})
+    if type(list)~="table" then return end
+    local total=0
+    for _,entry in pairs(list) do
+      if not config.item(entry.name) or not config.amount(entry.amount) then return end
+      if channel.item==entry.name then total=total+entry.amount end
+    end
+    return total
+  end
   local items=UI.call(name,"list")
   if type(items)~="table" then return nil end
   local total=0
@@ -108,12 +118,12 @@ local function collect()
   for _,channel in ipairs(settings.channels) do
     if type(channel)~="table" or type(channel.id)~="string" or not channel.id:match("^[%w_-]+$") or ids[channel.id]
         or type(channel.peripheral)~="string" or channel.peripheral==""
-        or (channel.kind~="energy" and channel.kind~="transfer" and channel.kind~="item" and not flows[channel.kind])
-        or (channel.kind=="item" and not config.item(channel.item)) then return {{"Invalid history channel",colors.orange}},"Invalid history channel" end
+        or (channel.kind~="energy" and channel.kind~="transfer" and channel.kind~="item" and channel.kind~="chemical-stock" and not flows[channel.kind])
+        or ((channel.kind=="item" or channel.kind=="chemical-stock") and not config.item(channel.item)) then return {{"Invalid history channel",colors.orange}},"Invalid history channel" end
     ids[channel.id]=true
   end
   local now=os.epoch("utc")
-  local state,stateError=store.read(statePath)
+  local state,stateError=(store.history or store.read)(statePath)
   if not state then return {{stateError,colors.orange}},stateError end
   local rows,updated,observed={},{},{}
   local shouldSample=now>=nextSample or nextSample-now>intervalMs
@@ -145,6 +155,7 @@ local function collect()
       anyReading=true
     end
     if #points>retain then table.remove(points,1) end
+    saved.appended=finite(reading) and reading>=0
     saved.samples=points
     updated[id]=saved
     rows[#rows+1]=UI.heading(id)
@@ -168,7 +179,7 @@ local function collect()
     end
     if latest then
       if not flow then
-        local unit=channel.kind=="transfer" and " FE/t" or channel.kind=="energy" and " native" or " items"
+        local unit=channel.kind=="transfer" and " FE/t" or channel.kind=="energy" and " native" or channel.kind=="chemical-stock" and " chemical units" or " items"
         rows[#rows+1]=UI.row("Last sample",UI.value(latest.value)..unit)
       end
       if #points>=2 then
@@ -176,16 +187,18 @@ local function collect()
         rows[#rows+1]={graph,colors.cyan}
         rows[#rows+1]=UI.row("Retention range",UI.value(low).." to "..UI.value(high))
         local previous=points[#points-1]
-        if (channel.kind=="item" or channel.kind=="energy") and latest.time>previous.time
+        if (channel.kind=="chemical-stock" or channel.kind=="item" or channel.kind=="energy") and latest.time>previous.time
             and latest.time-previous.time<=intervalMs+5000 and now-latest.time<=staleMs and now>=latest.time then
           local rate=(latest.value-previous.value)*1000/(latest.time-previous.time)
-          rows[#rows+1]=UI.row(channel.kind=="item" and "Net inventory change/s" or "Net energy change/s",rate)
+          rows[#rows+1]=UI.row(channel.kind=="item" and "Net inventory change/s" or channel.kind=="energy" and "Net energy change/s" or "Net chemical change/s",rate)
           if rate<0 then rows[#rows+1]=UI.row("Empty at this rate",UI.value(-latest.value/rate).." s") end
         end
       end
     else rows[#rows+1]={"Waiting for a valid sample",colors.lightGray} end
   end
-  if shouldSample then store.write(statePath,updated) end
+  if shouldSample then
+    if store.saveHistory then store.saveHistory(updated) else store.write(statePath,updated) end
+  end
   observations=observed
   return rows,shouldSample and not anyReading and "All trend channels unavailable" or nil
 end
