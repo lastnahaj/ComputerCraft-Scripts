@@ -1,4 +1,5 @@
 -- IGS Control Suite | application hub
+-- Copyright © 2026 Infinite Gaming Servers
 local name = (...)
 if name == "" then name = nil end
 
@@ -7,7 +8,7 @@ local UI = dofile(fs.combine(root, "lib/panel.lua"))
 local registry = dofile(fs.combine(root, "lib/registry.lua"))
 local preferences = dofile(fs.combine(root, "lib/preferences.lua"))
 local screen = UI.open(name)
-local devices = registry.scan()
+local devices, missing, ready = {}, {}, 0
 local favorites, status = preferences.load()
 
 local categories = {"All apps", "Favorites"}
@@ -21,6 +22,9 @@ end
 
 local category, offset, selected = 1, 0, 1
 local apps, hits = registry.apps, {}
+local query, draft, previousSelection
+local readyOnly = false
+local maxQuery = 64
 local footer = {{"<","prev"},{">","next"},{"OPEN","open"},{"EXIT","exit"}}
 
 local function clamp(value, lower, upper)
@@ -33,30 +37,17 @@ local function pageOffset(current, index, count, visible)
   return clamp(current, first, math.max(first,last))
 end
 
-local function filterApps()
-  local filter = categories[category]
-  if category == 1 then
-    apps = registry.apps
-  else
-    apps = {}
-    for _, app in ipairs(registry.apps) do
-      if (category == 2 and favorites[app.id] == true) or app.category == filter then
-        apps[#apps+1] = app
-      end
-    end
-  end
-  selected = clamp(selected, 1, #apps)
-end
-
 local descriptions={
+  coverage="Unmapped devices", miner="Search and ore counts", flow="Line throughput", sensors="Block and weather",
   center="Factory overview", diagnostics="Peripheral tools", energy="Power network",
   powah="Generation telemetry", mekanism="Machine telemetry", storage="Resource browser",
   ae2="Network dashboard", stockpile="Target levels", colony="Requests and deliveries",
-  scada="Facility alarm signals", reactor="Reactor and turbine", draconic="Reactor telemetry", orb="Exposed inventory",
+  scada="Facility alarms", reactor="Reactor and turbine", draconic="Reactor telemetry", orb="Exposed inventory",
   apiary="Production inventory", inventory="Stock and changes",
   restock="Craft to stock targets", fluids="Tanks and coolant",
   alerts="Factory conditions", create="Trains and kinetics",
   orbAutomation="Recipe queue", history="Saved power and output", fleet="Turtle job status",
+  media="Music and monitor movies",
 }
 local function layout()
   local w,h=screen.getSize()
@@ -68,6 +59,92 @@ local function appTitle(app)
   return (app.name:gsub("^IGS ",""))
 end
 
+local function scan()
+  devices, missing, ready = registry.scan(), {}, 0
+  for _,app in ipairs(registry.apps) do
+    local reason = registry.unavailable(app,root,devices)
+    missing[app.id] = reason
+    if not reason then ready = ready+1 end
+  end
+end
+
+local function selectedId()
+  return apps[selected] and apps[selected].id
+end
+
+-- A result is a catalog/connection check, not a live device health report.
+-- Only the existing registry decides whether an app can actually be opened.
+local function filterApps(preferred)
+  local active = draft or query
+  local filter = categories[category]
+  local words = {}
+  if active then
+    for word in active:lower():gmatch("%S+") do words[#words+1] = word end
+  end
+  apps = {}
+  for _, app in ipairs(registry.apps) do
+    local included = not readyOnly or not missing[app.id]
+    if included then
+      if active then
+        local text = table.concat({app.name,app.id,app.category,descriptions[app.id] or ""}," "):lower()
+        for _,word in ipairs(words) do
+          if not text:find(word,1,true) then included = false; break end
+        end
+      elseif category==2 then
+        included = favorites[app.id]==true
+      elseif category~=1 then
+        included = app.category==filter
+      end
+    end
+    if included then
+      apps[#apps+1] = app
+      if app.id==preferred then selected = #apps end
+    end
+  end
+  selected = clamp(selected,1,#apps)
+end
+
+local function noResults()
+  if draft or query then return "No matching apps" end
+  if category==2 and not readyOnly then return "No favorites yet" end
+  if readyOnly then return "No ready apps here" end
+  return "No apps here"
+end
+
+local function appStatus(compact)
+  local app = apps[selected]
+  local reason = app and missing[app.id]
+  if status or reason then return " "..(status or reason),colors.orange end
+  if compact then return (" %s | %d connected"):format(registry.version,#devices),colors.cyan end
+  return (" %d/%d apps ready | %d peripherals connected"):format(ready,#registry.apps,#devices),colors.cyan
+end
+
+local function drawFindEditor(width,height)
+  local targets = hits
+  UI.title(screen,"Find apps")
+  local hint = width>=34 and " Type on the computer | "..#apps.." matches" or " Type on computer"
+  UI.band(screen,2,hint,colors.lightGray,colors.blue)
+  local visible = draft:sub(-math.max(1,width-5))
+  UI.band(screen,3," > "..visible.."_",colors.white,colors.gray)
+  local count = height-4
+  local first = pageOffset(0,selected,#apps,count)
+  if #apps==0 then UI.line(screen,4,noResults(),colors.orange) end
+  for row=1,count do
+    local index = first+row
+    local app = apps[index]
+    if app then
+      local mark = missing[app.id] and "- " or "  "
+      UI.menuRow(screen,targets,1,row+3,width,mark..appTitle(app),{result=index},index==selected)
+    end
+  end
+  UI.footer(screen,targets,{{"DEL","delete"},{"BACK","cancel"},{"APPLY","apply"}})
+end
+
+local function fit(text,width)
+  if #text<=width or width<3 then return text:sub(1,width) end
+  return text:sub(1,width-2)..".."
+end
+
 local function drawWide(width,height,visible)
   local rail=21
   local left=rail+3
@@ -75,13 +152,17 @@ local function drawWide(width,height,visible)
   UI.title(screen,"Control Suite")
   local version=registry.version
   UI.put(screen,width-#version,1,version,colors.lightGray,colors.blue)
-  UI.band(screen,2," "..(status or (#devices.." peripherals connected")),colors.cyan,colors.blue)
+  local summary, tone = appStatus(false)
+  UI.band(screen,2,summary,tone,colors.blue)
   UI.strip(screen,2,4,rail-1," Browse",colors.cyan,colors.brown)
   for i,label in ipairs(categories) do
     UI.menuRow(screen,hits,2,4+i,rail-1,label=="Resource Production" and "Production" or label,{category=i},category==i)
   end
-  UI.strip(screen,left,3,width-left+1,categories[category],colors.white,colors.black)
-  if #apps==0 then UI.put(screen,left,5,"No favorites yet",colors.lightGray) end
+  local context = query and "Find: "..query or categories[category]
+  UI.strip(screen,left,3,width-left-14,context,colors.white,colors.black)
+  UI.button(screen,hits,width-14,3,8,readyOnly and "READY ON" or "READY","ready",readyOnly)
+  UI.button(screen,hits,width-6,3,7,"FIND","find",query~=nil)
+  if #apps==0 then UI.put(screen,left,5,noResults(),colors.lightGray) end
   offset=math.floor((selected-1)/visible)*visible
   for slot=1,visible do
     local index=offset+slot
@@ -89,12 +170,14 @@ local function drawWide(width,height,visible)
     if app then
       local x=left+((slot-1)%2)*(cardWidth+1)
       local y=4+math.floor((slot-1)/2)*3
-      local missing=registry.unavailable(app,root,devices)
+      local unavailable=missing[app.id]
       local selectedCard=index==selected
       local bg=selectedCard and colors.brown or colors.gray
-      UI.strip(screen,x,y,cardWidth,selectedCard and " > "..appTitle(app) or "   "..appTitle(app),colors.white,bg)
-      UI.strip(screen,x,y+1,cardWidth,"   "..(missing and "Unavailable" or descriptions[app.id]),
-        missing and colors.orange or colors.lightGray,bg)
+      local title = app.id=="orbAutomation" and "Orb Automation" or appTitle(app)
+      local subtitle = unavailable and "Unavailable" or descriptions[app.id] or app.category
+      UI.strip(screen,x,y,cardWidth-3,(selectedCard and " > " or "   ")..fit(title,cardWidth-6),colors.white,bg)
+      UI.strip(screen,x,y+1,cardWidth,"   "..fit(subtitle,cardWidth-3),
+        unavailable and colors.orange or colors.lightGray,bg)
       for row=y,y+1 do hits[#hits+1]={x=x,y=row,w=cardWidth-3,action=index} end
       local favorite=favorites[app.id]==true
       UI.button(screen,hits,x+cardWidth-3,y,3,favorite and "*" or "+",{favorite=index},favorite)
@@ -118,6 +201,7 @@ local function draw()
     return
   end
 
+  if draft then drawFindEditor(width,height);return end
   local wide,visible=layout()
   if wide then drawWide(width,height,visible);return end
 
@@ -125,22 +209,29 @@ local function draw()
   local headingWidth = #title+1
   UI.put(screen,1,1,title.." ",colors.white,colors.blue)
   UI.put(screen,2,1,"IGS",colors.cyan,colors.blue)
-  UI.button(screen,hits,headingWidth+1,1,width-headingWidth,categories[category].." >", "category")
-  UI.band(screen,2,status or (" "..registry.version.." | "..#devices.." connected"),colors.cyan,colors.gray)
+  UI.button(screen,hits,headingWidth+1,1,width-headingWidth,query and "CLEAR >" or categories[category].." >",
+    query and "clear" or "category")
+  local summary, tone = appStatus(true)
+  if query and not status and not (apps[selected] and missing[apps[selected].id]) then
+    summary, tone = (" %d found: %s"):format(#apps,query),colors.cyan
+  end
+  UI.strip(screen,1,2,width-12,summary,tone,colors.gray)
+  UI.button(screen,hits,width-11,2,6,readyOnly and "RDY ON" or "READY","ready",readyOnly)
+  UI.button(screen,hits,width-5,2,6,"FIND","find",query~=nil)
 
   offset = math.floor((selected-1)/visible)*visible
   for row = 1, visible do
     local index = offset+row
     local app = apps[index]
     if app then
-      local unavailable = registry.unavailable(app,root,devices)
+      local unavailable = missing[app.id]
       local label = (unavailable and "- " or "  ")..appTitle(app)
       UI.menuRow(screen,hits,1,row+2,width-3,label,index,index==selected)
       local favorite = favorites[app.id] == true
       UI.button(screen,hits,width-2,row+2,3,favorite and "*" or "+",{favorite=index},favorite)
     end
   end
-  if #apps == 0 then UI.line(screen,3,"No favorites",colors.lightGray) end
+  if #apps == 0 then UI.line(screen,3,noResults(),colors.lightGray) end
   UI.footer(screen,hits,footer)
 end
 
@@ -194,6 +285,7 @@ end
 
 local function arguments(app)
   local monitor = name or ""
+  if app.mode=="worksite" then return {monitor,app.id} end
   if app.mode=="stock" or app.mode=="storage" or app.mode=="restock" then
     local bridge = choose("Storage bridge",registry.candidates(devices,app.requirements[1].matches))
     if not bridge then return end
@@ -219,8 +311,8 @@ end
 
 local function launch(app)
   if not app then return end
-  devices = registry.scan()
-  status = registry.unavailable(app,root,devices)
+  scan()
+  status = missing[app.id]
   if status then return end
 
   local previous = term.current()
@@ -231,6 +323,8 @@ local function launch(app)
   if not args then return end
   local ok, result = pcall(shell.run,fs.combine(root,app.path),table.unpack(args))
   term.redirect(previous)
+  -- A module may consume connection events while it owns the display.
+  scan()
   if not ok then printError(result) end
   if not ok or not result then status = "Module error. See computer terminal." end
 end
@@ -250,37 +344,101 @@ local function toggleFavorite(index)
   filterApps()
 end
 
+local function findAction(action)
+  if action=="apply" or type(action)=="table" and action.result then
+    local id = type(action)=="table" and apps[action.result].id or selectedId()
+    query = draft:match("^%s*(.-)%s*$")
+    if query=="" then query=nil end
+    draft,previousSelection = nil,nil
+    filterApps(id)
+  elseif action=="cancel" then
+    local id=previousSelection
+    draft,previousSelection=nil,nil
+    filterApps(id)
+  elseif action=="delete" then
+    draft=draft:sub(1,-2)
+    selected=1
+    filterApps()
+  elseif action=="up" or action=="down" then
+    selected=clamp(selected+(action=="up" and -1 or 1),1,#apps)
+  end
+end
+
 local function run()
   local shortcuts = {
     [keys.q]="exit", [keys.enter]="open", [keys.up]="up", [keys.down]="down",
     [keys.tab]="category", [keys.f]="favorite", [keys.left]="left", [keys.right]="right",
   }
+  if keys.r then shortcuts[keys.r]="ready" end
+  if keys.escape then shortcuts[keys.escape]="clear" end
+  scan()
+  filterApps()
   draw()
   while true do
     local event,a,x,y = os.pullEvent()
-    local action
+    local action, redraw
     if (event=="monitor_touch" and a==name) or (event=="mouse_click" and not name) then
       action = UI.hit(hits,x,y)
     elseif event=="key" then
-      action = shortcuts[a]
+      if draft then
+        if a==keys.enter then action="apply"
+        elseif a==keys.escape then action="cancel"
+        elseif a==keys.backspace then action="delete"
+        elseif a==keys.up then action="up"
+        elseif a==keys.down then action="down" end
+      else
+        action = shortcuts[a]
+      end
+    elseif (event=="char" or event=="paste") and draft and type(a)=="string" then
+      local inserted=a:sub(1,maxQuery):gsub("[^ -~]"," ")
+      local nextQuery=(draft..inserted):sub(1,maxQuery)
+      if nextQuery~=draft then
+        draft,selected=nextQuery,1
+        filterApps()
+        redraw=true
+      end
+    elseif event=="char" and a=="/" and not draft then
+      action="find"
     elseif event=="mouse_scroll" and not name then
-      action = a<0 and "prev" or "next"
+      action = draft and (a<0 and "down" or "up") or (a<0 and "prev" or "next")
     elseif event=="peripheral_detach" and a==name then
       break
     elseif event=="peripheral" or event=="peripheral_detach" then
-      devices = registry.scan()
+      local id = selectedId()
+      scan()
+      filterApps(id)
       status = nil
-      draw()
+      redraw=true
     elseif (event=="monitor_resize" and a==name) or (event=="term_resize" and not name) then
-      draw()
+      redraw=true
     end
 
     if action then
       status = nil
-      if action=="exit" then break
+      if draft then
+        findAction(action)
+      elseif action=="exit" then break
+      elseif action=="find" then
+        local width,height=screen.getSize()
+        if width>=16 and height>=5 then
+          previousSelection=selectedId()
+          draft=query or ""
+          filterApps(previousSelection)
+        end
+      elseif action=="clear" then
+        if query then
+          local id=selectedId()
+          query=nil
+          filterApps(id)
+        end
+      elseif action=="ready" then
+        local id=selectedId()
+        readyOnly=not readyOnly
+        scan()
+        filterApps(id)
       elseif action=="category" or (type(action)=="table" and action.category) then
         category = type(action)=="table" and action.category or category % #categories+1
-        offset, selected = 0, 1
+        query,offset,selected=nil,0,1
         filterApps()
       elseif action=="favorite" or type(action)=="table" then
         selected = type(action)=="table" and action.favorite or selected
@@ -297,11 +455,14 @@ local function run()
         if first>=1 and first<=#apps then selected=first end
       elseif action=="open" or type(action)=="number" then
         if type(action)=="number" then selected = action end
-        launch(apps[selected])
+        local app=apps[selected]
+        launch(app)
+        filterApps(app and app.id)
       end
       if name and not peripheral.isPresent(name) then break end
-      draw()
+      redraw=true
     end
+    if redraw then draw() end
   end
 end
 

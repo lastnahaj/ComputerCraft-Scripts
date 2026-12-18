@@ -7,6 +7,9 @@ local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local config=dofile(fs.combine(root,"lib/config.lua"))
 local store=dofile(fs.combine(root,"lib/state.lua"))
 local statePath="/igs-control-data/orb-state.json"
+local guard=dofile(fs.combine(root,"lib/write-guard.lua"))
+local writer=guard.new(IGS_AUTOMATION_GROUP and "Supervised Orb" or "Standalone Orb",IGS_AUTOMATION_GROUP,"orb")
+local observe=not IGS_SERVICE and os._igsServices and os._igsServices.orb
 local nextPoll=0
 
 local function validate(settings)
@@ -80,7 +83,8 @@ local function step(settings,jobs,state)
     end
     if result then
       for slot,item in pairs(orbSlots) do
-        local moved=UI.call(settings.orb,"pushItems",settings.output,slot,item.count)
+        local moved,err=UI.call(settings.orb,"pushItems",settings.output,slot,item.count)
+        guard.interrupted(writer,err)
         if not config.amount(moved) or moved>item.count then return "Output transfer uncertain; check inventories" end
         if moved<item.count then return "Waiting for output space" end
       end
@@ -126,7 +130,8 @@ local function step(settings,jobs,state)
         active.finishing=true
         store.write(statePath,state)
       end
-      local moved=UI.call(settings.source,"pushItems",settings.orb,slot,requested)
+      local moved,err=UI.call(settings.source,"pushItems",settings.orb,slot,requested)
+      guard.interrupted(writer,err)
       if not config.amount(moved) or moved>requested then return "Ingredient transfer uncertain; checking next scan" end
       if final then
         active.finishing=nil
@@ -143,32 +148,44 @@ end
 
 local function collect()
   local settings,problem=config.read(path)
-  if not settings then return {UI.heading("Orb setup"),{problem,colors.orange}} end
+  if not settings then return {UI.heading("Orb setup"),{problem,colors.orange}},problem end
   local jobs,err=validate(settings)
-  if not jobs then return {{err,colors.orange}} end
+  if not jobs then return {{err,colors.orange}},err end
+  local enabled=settings.enabled==true
+  if enabled then
+    local claimed,reason=guard.claim(writer,"ledger:orb",
+      guard.equipment("inventory",settings.source),guard.equipment("inventory",settings.orb),
+      guard.equipment("inventory",settings.output))
+    if not claimed then return {UI.heading(settings.orb),UI.row("Write safety",reason,colors.orange)},reason end
+  else guard.release(writer) end
   local state,stateError=store.read(statePath)
-  if not state then return {{stateError,colors.orange}} end
+  if not state then return {{stateError,colors.orange}},stateError end
   state.completed=state.completed or {}
   if type(state.completed)~="table" or (state.active~=nil and type(state.active)~="table") then
-    return {{"Invalid Orb state",colors.orange}}
+    return {{"Invalid Orb state",colors.orange}},"Invalid Orb state"
   end
   for id,amount in pairs(state.completed) do
-    if type(id)~="string" or not config.amount(amount) then return {{"Invalid completed counts",colors.orange}} end
+    if type(id)~="string" or not config.amount(amount) then return {{"Invalid completed counts",colors.orange}},"Invalid completed counts" end
   end
-  local status="Preview"
+  local status,fault="Preview",nil
   local now=os.epoch("utc")
-  if settings.enabled==true then
+  if enabled then
     if now>=nextPoll then
       nextPoll=now+5000
-      local ok,result=pcall(step,settings,jobs,state)
+      local ok,result=guard.run(writer,step,settings,jobs,state)
       status=ok and result or tostring(result)
+      if not ok then fault=status end
     else status="Waiting for next cycle" end
   end
   local rows={UI.heading(settings.orb),UI.row("Queue",status)}
   for _,job in ipairs(settings.jobs) do
     rows[#rows+1]=UI.row(job.id,(state.completed[job.id] or 0).."/"..job.batches.." batches")
   end
-  return rows
+  return rows,fault
 end
 
-UI.loop("Powah Orb Automation",monitor,collect,5,{status="Recipe queue",service="orb"})
+local ok,err=pcall(UI.loop,"Powah Orb Automation",monitor,collect,5,{
+  status="Recipe queue",service=observe and "orb" or nil,observe=observe~=nil and observe~=false,serviceConfig=path,
+})
+guard.finish(writer)
+if not ok then error(err,0) end

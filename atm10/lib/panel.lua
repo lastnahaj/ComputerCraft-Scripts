@@ -1,4 +1,4 @@
--- IGS Control Suite 0.2 | common terminal / touchscreen UI
+-- IGS Control Suite | common terminal / touchscreen UI
 local M={}
 M.theme={bg=colors.black,header=colors.blue,panel=colors.gray,muted=colors.lightGray,accent=colors.cyan,ok=colors.lime,warn=colors.orange,bad=colors.red}
 local palette = {
@@ -249,13 +249,68 @@ function M.page(s,title,rows,offset,status,buttons)
   M.footer(s,hits,buttons or {{"<","prev"},{">","next"},{"SCAN","refresh"},{"RATE","rate"},{"EXIT","exit"}})
   return offset,hits
 end
+-- Copyright © 2026 Infinite Gaming Servers
+-- Worker readiness reports metadata only; the viewer never polls a machine for it.
+local function finite(n)
+  return type(n)=="number" and n==n and n>=0 and n<math.huge
+end
+
+local function safeText(value)
+  if type(value)=="string" then return (value:gsub("%c"," "):sub(1,120)) end
+end
+
+local function configPath(path)
+  if type(path)~="string" or path=="" then return nil end
+  if path:sub(1,1)~="/" then
+    local dir=shell and shell.dir and shell.dir() or ""
+    path="/"..fs.combine(dir,path)
+  end
+  return "/"..fs.combine("",path):gsub("^/+","")
+end
+
+function M.serviceHealth(id, binding, config, now)
+  local e=type(os._igsServices)=="table" and os._igsServices[id]
+  if type(e)~="table" then return {label="Stopped", color=colors.orange} end
+  local result={present=true, binding=safeText(e.binding), config=safeText(e.config), detail=safeText(e.status)}
+  if (binding and e.binding~=binding) or (config and configPath(e.config)~=configPath(config)) then
+    result.label,result.color="Binding mismatch",colors.orange
+    result.requested=binding and safeText(binding)
+    result.requestedConfig=config and safeText(config)
+    return result
+  end
+  now=now or os.epoch("utc")
+  result.updated=finite(e.updated) and e.updated<=now and e.updated or nil
+  result.age=result.updated and math.floor((now-result.updated)/1000) or nil
+  if result.age and type(e.rows)=="table" then result.rows=e.rows end
+  local interval=finite(e.interval) and math.max(1,e.interval) or 30
+  if e.phase=="fault" or (not e.phase and e.status and e.status~="Running" and result.age) then
+    result.label,result.color="Fault",colors.red
+  elseif not result.age then
+    result.label,result.color="No sample",colors.orange
+  elseif result.age>interval*2+5 then
+    result.label,result.color="Stale",colors.orange
+  else
+    result.label,result.color="Running",colors.lime
+  end
+  return result
+end
+
+function M.serviceRows(report)
+  local rows={M.heading("Background service"),M.row("Worker",report.label,report.color)}
+  if report.detail and report.detail~="Running" then rows[#rows+1]=M.row("Reported",report.detail,report.color) end
+  if report.binding then rows[#rows+1]=M.row("Worker device",report.binding) end
+  if report.config then rows[#rows+1]=M.row("Worker config",report.config) end
+  if report.requested then rows[#rows+1]=M.row("Requested device",report.requested) end
+  if report.requestedConfig then rows[#rows+1]=M.row("Requested config",report.requestedConfig) end
+  for _,row in ipairs(report.rows or {}) do rows[#rows+1]=row end
+  return rows
+end
+
 function M.loop(title,monitor,collect,interval,opts)
   opts=opts or {}
-  local service=opts.service and os._igsServices and os._igsServices[opts.service]
-  if service then
-    collect=function() return service.rows or {{service.status,colors.orange}} end
-    opts={status="Background service"}
-  end
+  -- Once a screen observes a worker, don't silently fall back to live collection
+  -- (which can include automation) when that worker disappears.
+  local observing=opts.observe==true
   local s=M.open(monitor)
   local restore=M.applyPalette(s)
   local rows,offset,hits={},0,{}
@@ -272,7 +327,15 @@ function M.loop(title,monitor,collect,interval,opts)
     rows={{"Telemetry error: "..tostring(result),colors.red}}
     state="Error"
   end
+  local function checkObserver()
+    if not opts.service then return end
+    local health=M.serviceHealth(opts.service,opts.binding,opts.serviceConfig)
+    if not (observing or health.present) then return end
+    observing=true
+    return health
+  end
   local function poll()
+    if checkObserver() then return end
     if update(function()
       local collected=collect()
       if opts.view then return opts.view() end
@@ -280,12 +343,24 @@ function M.loop(title,monitor,collect,interval,opts)
     end) then last=os.epoch("utc") end
   end
   local function render()
-    local age=last>0 and math.max(0,math.floor((os.epoch("utc")-last)/1000)) or 0
-    local buttons={{"<","prev"},{">","next"},{"SCAN","refresh"},{"RATE","rate"}}
+    if observing then
+      local health=checkObserver()
+      rows=M.serviceRows(health)
+      if opts.serviceView and health.label~="Binding mismatch" then
+        local ok,view=pcall(opts.serviceView,rows,health)
+        if ok and type(view)=="table" then rows=view
+        elseif not ok then rows[#rows+1]={"View error: "..tostring(view),colors.red} end
+      end
+      state="Service: "..health.label
+      last=health.updated or 0
+    end
+    local age=last>0 and math.max(0,math.floor((os.epoch("utc")-last)/1000))
+    local stamp=age and (age.."s ago") or "No sample"
+    local buttons={{"<","prev"},{">","next"},{observing and "SYNC" or "SCAN","refresh"},{"RATE","rate"}}
     if opts.toggle then buttons[#buttons+1]={opts.toggleLabel(),"toggle",opts.toggleActive and opts.toggleActive()} end
-    if opts.search then buttons[#buttons+1]={"FIND","search"} end
+    if opts.search and not observing then buttons[#buttons+1]={"FIND","search"} end
     buttons[#buttons+1]={"EXIT","exit"}
-    offset,hits=M.page(s,title,rows,offset,state.." | "..rate.."s / "..age.."s ago",buttons)
+    offset,hits=M.page(s,title,rows,offset,state.." | "..rate.."s / "..stamp,buttons)
   end
   local function schedule()
     if timer then os.cancelTimer(timer) end
@@ -309,8 +384,9 @@ function M.loop(title,monitor,collect,interval,opts)
       elseif action=="prev" or action=="next" then
         local _,h=s.getSize();offset=offset+(action=="prev" and -1 or 1)*math.max(1,h-3);redraw=true
       elseif action=="refresh" then poll();schedule();redraw=true
-      elseif action=="toggle" and opts.toggle then opts.toggle();update(opts.view);offset=0;redraw=true
-      elseif action=="search" and opts.search then
+      elseif action=="toggle" and opts.toggle then
+        opts.toggle();if not checkObserver() then update(opts.view) end;offset=0;redraw=true
+      elseif action=="search" and opts.search and not checkObserver() then
         if monitor then M.band(s,2," Type search on computer",colors.white,colors.blue) end
         opts.search();update(opts.view);offset=0;redraw=true
       elseif action=="rate" then ri=ri%#rates+1;rate=rates[ri];schedule();redraw=true end

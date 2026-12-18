@@ -1,5 +1,26 @@
 # IGS Control Suite changelog
 
+## 0.5.0
+
+- Search and filter for ready apps from an existing Launcher category, with unchanged favorites and direct commands.
+- Search Media Room titles and build a bounded session queue with explicit start, manual navigation and no startup playback.
+- Coordinate live Restock, Orb, and Colony ownership on the same computer. A competing writer remains blocked until explicitly restarted; interrupted writes require manual reconciliation.
+- Keep opt-in Factory History flow channels and all existing machine, startup, and media configuration defaults.
+
+## 0.4.1
+
+- Factory History can optionally record AP Fluid Detector and Gas Detector measurements in native units. Preserve valid zeroes, distinguish unavailable readings and show gaps between valid measurements.
+- Existing channels, saved data, the standard example, service defaults and all automation behavior remain unchanged. The new readers cannot write to peripherals.
+
+## 0.4.0
+
+- Add read-only Digital Miner, AP Flow Meters and Site Sensors.
+- Add Coverage survey and a Services readiness view for supervised Alerts, History, Restock, Orb and Colony.
+- Show actual worker sample age and separate running, fault, stale, stopped and wrong-binding states. A viewer already following a worker does not start standalone automation when that worker stops.
+- Add Media Room for DFPWM audio and IGSV1 low-resolution video, with curated HTTPS or offline files; a configured speaker list never falls back to the whole wired network. Movies can play without audio.
+- Keep prior launch paths, configuration filenames, preview defaults, upstream license notices and the old beta tag intact.
+- Expand installer file coverage, touch and worker regression tests, exact-release verification and module documentation. Writable integrations remain experimental and opt-in.
+
 ## 0.3.0 Beta 1
 
 - Add optional startup services and a persistent Factory Alerts log.

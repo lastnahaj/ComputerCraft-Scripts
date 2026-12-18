@@ -10,14 +10,26 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Install Lua 5.2
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y lua5.2
+        with:
+          fetch-depth: 0
+      - name: Install Lua 5.2 and FFmpeg
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y lua5.2 ffmpeg
       - name: Check syntax
         run: git ls-files -z '*.lua' | xargs -0 -n 1 luac5.2 -p
       - name: Run mocked ComputerCraft checks
         run: |
           lua5.2 tests/registry.lua
           lua5.2 tests/launcher.lua
+          lua5.2 tests/launcher-discovery.lua
           lua5.2 tests/installer.lua
           lua5.2 tests/screens.lua
           lua5.2 tests/automation.lua
+          lua5.2 tests/automation-ownership.lua
+          lua5.2 tests/service-health.lua
+          lua5.2 tests/history-flow.lua
+          lua5.2 tests/media.lua "samples/IGS Playback Test.igsv" "samples/IGS Playback Test.dfpwm"
+      - name: Convert a local synthetic media fixture
+        run: python3 tests/media_encoder.py
+      - name: Verify release payload at its immutable installer commit
+        if: startsWith(github.ref, 'refs/tags/')
+        run: python3 tests/verify_pin.py

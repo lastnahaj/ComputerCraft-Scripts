@@ -7,6 +7,11 @@ local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local config=dofile(fs.combine(root,"lib/config.lua"))
 local storage=dofile(fs.combine(root,"lib/storage.lua"))
+local guard=dofile(fs.combine(root,"lib/write-guard.lua"))
+local writer=guard.new(IGS_AUTOMATION_GROUP and "Supervised restock" or "Standalone restock",IGS_AUTOMATION_GROUP,"restock")
+-- A standalone worker must not start observing a later supervisor while it
+-- still owns the bridge. Open a fresh viewer after starting the supervisor.
+local observe=not IGS_SERVICE and os._igsServices and os._igsServices.restock
 local nextAttempt,position=0,1
 local outcomes={}
 local activeJob,activeId
@@ -67,6 +72,7 @@ local function manage(ids,settings,counts,now)
         nextAttempt=now+60000
         position=index%#ids+1
         local result,err=UI.call(bridge,"craftItem",filter)
+        guard.interrupted(writer,err)
         local accepted=result==true or type(result)=="table"
         outcomes[id]=accepted and ("Requested "..filter.count) or tostring(err or "Request rejected")
         if type(result)=="table" and type(result.isDone)=="function" then
@@ -83,22 +89,37 @@ end
 
 local function collect()
   local settings,err=config.read(path)
-  if not settings then return {UI.heading("Restocking setup"),{err,colors.orange}} end
+  if not settings then return {UI.heading("Restocking setup"),{err,colors.orange}},err end
   local ids,problem=targets(settings)
-  if not ids then return {{problem,colors.orange}} end
+  if not ids then return {{problem,colors.orange}},problem end
   if settings.batch~=nil and (not config.amount(settings.batch) or settings.batch<1 or settings.batch>1024) then
-    return {{"Batch size must be a whole number from 1 to 1024",colors.orange}}
+    local detail="Batch size must be a whole number from 1 to 1024"
+    return {{detail,colors.orange}},detail
   end
+  local enabled=settings.enabled==true
+  if enabled then
+    local claimed,reason=guard.claim(writer,guard.equipment("craft",bridge))
+    if not claimed then return {UI.heading(bridge),UI.row("Write safety",reason,colors.orange)},reason end
+  else guard.release(writer) end
   local counts,scanError=storage.snapshot(UI,bridge)
-  if not counts then return {{scanError,colors.orange}} end
-  local state=manage(ids,settings,counts,os.epoch("utc"))
+  if not counts then return {{scanError,colors.orange}},scanError end
+  local state,fault="Preview",nil
+  if enabled then
+    local ok,result=guard.run(writer,manage,ids,settings,counts,os.epoch("utc"))
+    state=result
+    if not ok then fault=result end
+  end
   local rows={UI.heading(bridge),UI.row("Restocking",state)}
   for _,id in ipairs(ids) do
     local have,want=counts[id] or 0,settings.targets[id]
     local suffix=have<want and (" | "..(outcomes[id] or "Low")) or ""
     rows[#rows+1]=UI.row(id,UI.value(have).."/"..UI.value(want)..suffix,have<want and colors.orange)
   end
-  return rows
+  return rows,fault
 end
 
-UI.loop("Stockpile Restock",monitor,collect,30,{status="Stock targets",service="restock"})
+local ok,err=pcall(UI.loop,"Stockpile Restock",monitor,collect,30,{
+  status="Stock targets",service=observe and "restock" or nil,observe=observe~=nil and observe~=false,binding=bridge,serviceConfig=path,
+})
+guard.finish(writer)
+if not ok then error(err,0) end

@@ -1,136 +1,120 @@
 <p align="center">
-  <img src="assets/cc-control-suite.png" width="100%" alt="Infinite Gaming Servers Control Suite, with a brushed-metal industrial console on charcoal.">
+  <img src="assets/cc-control-suite.png" width="100%" alt="Infinite Gaming Servers Control Suite">
 </p>
 
-<div align="center">
+# IGS Control Suite for ComputerCraft
 
-# Control Suite for ComputerCraft
+**27 apps for All the Mods 10.** Find a stalled production line, check the coolant supply or preview a restock order from one CC: Tweaked computer.
 
-**A factory dashboard for All the Mods 10.**
+[Install](#quick-install) · [Find an app](#find-an-app) · [Background services](#background-services) · [Rollback](#update-and-rollback) · [Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
 
-Watch your machines, find problems, and preview automation from one CC: Tweaked computer.
-
-[Install](#quick-install) · [Find an app](#find-an-app) · [Run background services](#background-services) · [Troubleshoot](#troubleshoot) · [Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
-
-</div>
-
-> [!NOTE]
-> **Public install: 0.3.0 Beta 1.** Reference: **ATM10 · Minecraft 1.21.1 · NeoForge 21.1.268 · CC: Tweaked 1.120.2 · Advanced Peripherals 0.8.2a**. Not every dashboard requires Advanced Peripherals. Live mod peripherals were not verified by the automated tests. [What was tested](docs/validation.md)
+**v0.5.0** targets ATM10 8.7, Minecraft 1.21.1 and NeoForge 21.1.268. The reference profile loaded CC: Tweaked 1.120.2 and Advanced Peripherals 0.8.2a. Only apps using those peripherals need the add-on. An Advanced Monitor adds touch controls.
 
 ## Quick install
 
-Use a spare CC: Tweaked computer first. Enable HTTP on the server and use the **tagged** installer, not a moving branch.
+Use the computer's own terminal. For upgrades, [stop the suite and check your backup](#update-and-rollback) first. Choose one installer.
 
-```text
-wget https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/v0.3.0-beta.1/install.lua igs-install.lua
+### One file with HTTP disabled
+
+1. Download [igs-offline-v0.5.0.lua](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.5.0/igs-offline-v0.5.0.lua) on your PC. Leave the file as Lua.
+2. On the in-game computer, enter each command on its own line.
+
+   ~~~text
+   cd /
+   import
+   ~~~
+
+3. At the transfer prompt, drag that one file onto the computer screen. Once the prompt returns, run the installer and then launch the suite.
+
+   ~~~text
+   igs-offline-v0.5.0.lua
+   igs-control/launcher.lua
+   ~~~
+
+The file takes **328,816 bytes**. Allow another **291,803 free bytes** for staging. You can install as a player without operator permissions, a server panel, a restart or changes to HTTP settings.
+
+If the transfer limit is lower, use [folder-by-folder import](#manual-install-http-disabled). **If the host disables file transfers, both import methods are unavailable.** Ask the host which installation method they support. URL playback still requires HTTP.
+
+### Online install
+
+With HTTP enabled and GitHub reachable, run these commands from `/`. The installer fetches 55 files from a fixed commit. The [older beta](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.3.0-beta.1) installs 22 apps.
+
+~~~text
+wget https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/v0.5.0/install.lua igs-install.lua
 igs-install.lua
 igs-control/launcher.lua
-```
-
-1. Wire the peripherals to your computer. Turn each wired modem on after attaching it. The launcher also works on the computer’s own terminal.
-2. Open **Diagnostics** to see connected devices and their exact names. For a monitor named `top`, run `igs-control/launcher.lua top`. For a directly attached monitor, use its side name, such as `right`.
-3. Open an app. If a module is unavailable, select it to see the required device or method. Use `igs-control/setup.lua` to list configuration templates.
-4. Start with monitoring. For a writing module, confirm the device, targets, and preview output before enabling it in its own config.
+~~~
 
 ## Manual install (HTTP disabled)
 
-Use CC: Tweaked’s built-in `import` command from your own in-game computer. No server restart, server file access, or HTTP is needed. The server must allow CC: Tweaked drag-and-drop file transfers.
+<details>
+<summary>Import smaller batches from the standalone ZIP</summary>
 
-1. Download the matching ZIP from [GitHub Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases), or use your standalone release ZIP. Extract it on your PC and open `atm10`. **Do not drop the ZIP itself.**
-2. Open the in-game computer’s own terminal, not an external monitor. Run:
+1. Extract [igs-control-v0.5.0.zip](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.5.0/igs-control-v0.5.0.zip) on your PC. Open `atm10`. Use the loose files inside it.
+2. Choose an unused staging name. On the in-game computer, run the following commands and drag in the files directly inside `atm10`.
 
-   ```text
+   ~~~text
    cd /
    mkdir igs-control.new
    cd /igs-control.new
    import
-   ```
+   ~~~
 
-   At the prompt, drag the **loose files** directly inside `atm10` from your desktop file manager onto the computer screen.
-3. Recreate the subfolders under `/igs-control.new`. For each subfolder, `cd` into it, enter `import`, and drag in that folder’s loose files. For example, run `mkdir /igs-control.new/lib`, `cd /igs-control.new/lib`, and `import`, then drag in the files from `atm10/lib`. Repeat for any deeper folders. If a batch is too large, split it and run `import` for each batch.
-4. When all files are in place, run `cd /`. If updating, stop any running Control Suite apps and workers **on this computer**. Move the previous program folder aside with `mv igs-control igs-control.previous`, using an unused backup name. Leave `igs-control-data` and startup files intact.
-5. Run `mv igs-control.new igs-control` and then `igs-control/launcher.lua`. For a monitor directly attached above the computer, run `igs-control/launcher.lua top`. Open **Diagnostics** before starting background workers.
+3. Recreate every subfolder under `/igs-control.new`. For example, enter `mkdir /igs-control.new/lib`, then `cd /igs-control.new/lib`, then `import`. Drop the files from `atm10/lib`. Repeat for each folder, splitting large batches as needed.
+4. Check the filenames against the extracted tree. Run `cd /`. For an upgrade, stop the suite and run `mv igs-control igs-control.previous` with an unused backup name.
+5. Run `mv igs-control.new igs-control`, then `igs-control/launcher.lua`. To roll back this manual install, stop the suite, move the new program folder aside and rename the previous folder to `igs-control`.
 
-**Rollback:** Stop the suite on that computer, move the new program folder aside, and rename the saved program folder back to `igs-control`. Leave data and startup files alone.
-
-If the server blocks file transfers too, ask the host which import methods they allow. Streaming and other features that fetch URLs still require HTTP.
+</details>
 
 ## Find an app
 
-| Area | Launcher entries | What they do |
-| :--- | :--- | :--- |
-| **System Tools** | Control Center, Diagnostics, Factory Alerts, Turtle Fleet | Summarize device health, inspect peripheral capabilities, track threshold alerts, and see turtle reports. |
-| **Energy** | Energy, Powah, Mekanism, Factory History | Read power, storage and supported machine telemetry; keep a history of configured readings. |
-| **Storage** | Storage, Storage / AE2, Fluid Inventory | Browse supported storage bridges, open a dedicated AE2 view, or read tank contents and configured low levels. |
-| **Automation** | Stockpile, Stockpile Restock, Colony, Powah Orb Automation | Preview targets, request supported storage crafts, stage configured colony deliveries, or run configured Orb recipes. |
-| **Resource Production** | Powah / Orb Inventory, Apiary / Output, Inventory, Create | Inspect exposed inventory contents and supported Create stations and gauges. |
-| **Reactors** | Mekanism SCADA, Reactor, Draconic | View Mekanism relay alarms, Extreme Reactors readings, or Draconic reactor telemetry. |
+Open **Diagnostics** to see the devices your computer can reach. Turn on each wired modem. For a directly attached monitor, try `igs-control/launcher.lua top` with the correct side. For a networked display use its name, such as `monitor_0`.
 
-> [!IMPORTANT]
-> **Preview before writing.** Automation can move items or request crafts when explicitly enabled. Use one restocker per storage network and keep its settings under `/igs-control-data`. The Mekanism SCADA view reads relay signals; it is **not** a reactor control panel. [Factory setup](docs/factory.md) · [SCADA wiring](docs/scada.md)
+[![Launcher showing 11 ready apps out of 27 with two simulated peripherals](docs/previews/launcher-ready-wide.png)](docs/previews/README.md)
 
-<details>
-<summary><strong>Launcher controls</strong></summary>
+Press **/** or tap **Find** and type on the computer. Press **Enter** to apply the search, then **Enter** to open the selection. **R** toggles **Ready**, which checks advertised capabilities. Select an unavailable app for its requirements. Use **Tab** for categories, **F** for favorites and **Q** to exit. [Display sizes and touch controls](docs/launcher-discovery.md)
 
-Tap a category or press <kbd>Tab</kbd>. Tap an app, or use the arrow keys and <kbd>Enter</kbd>. Use <kbd>+</kbd>, <kbd>*</kbd>, or <kbd>F</kbd> to manage favorites. Unavailable apps explain what they need.
+| Area | Launcher entries | Start here |
+| --- | --- | --- |
+| System Tools | Control Center, Diagnostics, Coverage, Factory Alerts, Turtle Fleet, Site Sensors | Check connectivity, alert history and worker status. |
+| Energy | Energy, Powah, Mekanism, Factory History | Compare stored FE and transfer rates. Add fluid and chemical flow channels to History. |
+| Storage | Storage, Storage / AE2, Fluid Inventory | Browse a bridge or inspect tank levels. |
+| Automation | Stockpile, Stockpile Restock, Colony, Powah Orb Automation | Preview stock targets, crafting and deliveries. |
+| Resource Production | Powah / Orb Inventory, Apiary / Output, Inventory, Create, Digital Miner, Flow Meters | Check outputs, train stations, gauges, mining progress and flow. |
+| Reactors | Mekanism SCADA, Reactor, Draconic | Read annunciator inputs and reactor telemetry. |
+| Media | Media Room | Queue up to 16 local DFPWM tracks or IGSV1 clips and press Start. |
 
-</details>
-
-<details>
-<summary><strong>See the launcher and dashboards</strong></summary>
-
-<p><img src="assets/screens/launcher.png" width="760" alt="Control Suite launcher with categories and a grid of factory apps."></p>
-<p><img src="assets/screens/energy.png" width="760" alt="Energy dashboard with battery, meter, and reactor readings."></p>
-<p><img src="assets/screens/diagnostics.png" width="760" alt="Diagnostics view listing connected peripherals and their methods."></p>
-
-<sub>Existing development previews with sample readings. They illustrate the layout, not a live factory or production validation.</sub>
-
-</details>
+[All 27 commands and requirements](docs/module-reference.md) · [Coverage](docs/coverage.md) · [Media guide](docs/media.md) · [SCADA wiring](docs/scada.md) · [Sample terminal captures](docs/previews/README.md)
 
 ## Background services
 
+Installation leaves services and startup under your control. Existing configurations can already allow writes. Check the named devices, targets and preview output before starting automation.
+
 | Task | Command |
-| :--- | :--- |
-| Generate a service config | `igs-control/setup.lua services` |
-| Start configured services on an Advanced Computer | `igs-control/services.lua start` |
-| Edit alert rules and Chat Box settings | `igs-control/setup.lua edit alerts` |
-| Add the suite to computer startup | `igs-control/setup.lua boot` |
+| --- | --- |
+| List configuration templates | `igs-control/setup.lua` |
+| Create service settings | `igs-control/setup.lua services` |
+| Edit alert thresholds and chat settings | `igs-control/setup.lua edit alerts` |
+| Start configured workers on an Advanced Computer | `igs-control/services.lua start` |
+| Check workers and local write owners | `igs-control/services.lua status` |
+| Opt into startup | `igs-control/setup.lua boot` |
 
-Service config and app settings are stored separately from the installed programs. Enable only the services you need. Open **Log** in Factory Alerts to see recent changes. [Configuration and service details](docs/factory.md)
+Use **Coverage → Services** to check each worker's last sample. Restock, Orb and Colony coordinate writes on one computer. Assign one writer per resource across the factory. [Factory configuration](docs/factory.md) · [Write ownership and recovery](docs/write-safety.md)
 
-## Troubleshoot
+## Update and rollback
 
-<details>
-<summary><strong>Installer does not start</strong></summary>
+Close the apps, run `igs-control/services.lua stop` and confirm shutdown with `igs-control/services.lua status`. Reconcile pending transfers before restarting writers. Keep `/igs-control-data`, including the Orb and Colony ledgers, and your startup files.
 
-Check that CC: Tweaked HTTP is enabled and the server allows the tagged GitHub download URL. Run the commands on the in-game computer, not a desktop shell. Keep the installer file to roll back if needed.
+- **Update** with the matching installer. Move any existing `/igs-control.backup` to an unused name first. The offline installer checks each staged file before moving the old program folder there.
+- **Restore** with `igs-offline-v0.5.0.lua rollback` or `igs-install.lua rollback`. The outgoing version goes to `/igs-control.rollback`. Move an existing rollback folder aside first.
+- **Interrupted install** with a missing program folder and an intact backup? Run the offline rollback command first. Inspect and move aside any leftover `/igs-control.offline-stage` or online `/igs-control.stage` before retrying. If space is tight, move files you want to keep to another drive.
 
-</details>
+## Verification
 
-<details>
-<summary><strong>Screen is blank or an app says unavailable</strong></summary>
+Ten independent CraftOS-PC runs covered simulated file transfer through the ROM import command, installation with HTTP off, launch, updates, rollback, low disk space, interrupted writes and preservation of saved data. The previews use sample peripherals. Live Minecraft drag-and-drop, ATM10 machines and audible speaker output still need in-world checks. [Test scope and reproduction](docs/validation.md)
 
-Run the launcher without a monitor name to open it on the terminal. In **Diagnostics**, check that the modem is on and the target device exposes the methods the app needs. A monitor out of reach, a bridge without the expected methods, or a missing add-on can look like a blank screen or unavailable app.
+For v0.5.0 in CraftOS-PC, use standards mode. Colony can fail while displaying free space on large PC drives. The source on `main` includes a follow-up fix. Both v0.5.0 installers use the same original program files. [Standalone player guide](docs/README-v0.5.0.md)
 
-</details>
+[Changelog](atm10/CHANGELOG.md) · [Upstream credits and licenses](atm10/UPSTREAM-AUDIT.md)
 
-<details>
-<summary><strong>Update or roll back</strong></summary>
-
-Download the installer for the release you want using a fresh filename. The installer validates its pinned files and saves the previous program directory at `/igs-control.backup`. Move an existing backup before installing again. An interrupted install can leave `/igs-control.stage`.
-
-Use `igs-install.lua rollback` from the saved installer to restore the previous installation. The program directory and `/igs-control-data` are separate; keep a copy of the data directory before changing configurations.
-
-</details>
-
-## Project references
-
-| Guide | Use it for |
-| :--- | :--- |
-| [Factory setup](docs/factory.md) | Device wiring, configs, services, automation and alerts |
-| [SCADA integration](docs/scada.md) | Supported read-only annunciator wiring |
-| [Validation](docs/validation.md) | Tested paths, reference versions, and emulator instructions |
-| [Changelog](atm10/CHANGELOG.md) | Version-by-version changes |
-| [Upstream audit and credits](atm10/UPSTREAM-AUDIT.md) | Third-party origins, licenses, and integration scope |
-
-<sub>Maintained by <a href="https://infinitegamingservers.com/">Infinite Gaming Servers</a>. Copyright © 2026 Infinite Gaming Servers on original work. See the upstream audit and per-module license files for third-party terms.</sub>
+Original work © 2026 [Infinite Gaming Servers](https://infinitegamingservers.com/) and LastNahaj. Upstream adaptations retain their licenses and attribution.

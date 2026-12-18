@@ -6,7 +6,12 @@ local alertJournal
 local UI = {}
 colors={orange=2,lightGray=256,red=16384,cyan=512}
 
-function UI.loop(_,_,poll) collect=poll end
+function UI.loop(title,_,poll)
+  collect=poll
+  if title=="Stockpile Restock" or title=="Powah Orb Automation" then
+    coroutine.yield() -- keep the writer alive while the fixture calls its poll callback
+  end
+end
 function UI.row(label,value) return {label,tostring(value)} end
 function UI.heading(label) return {label} end
 UI.metric=UI.row
@@ -46,9 +51,17 @@ dofile=function(path)
   end
   return realDofile(path)
 end
+local app
 local function loadApp(path,...)
+  if app and coroutine.status(app)=="suspended" then
+    local closed,problem=coroutine.resume(app)
+    assert(closed,problem)
+    assert(coroutine.status(app)=="dead")
+  end
   shell={getRunningProgram=function() return path end}
-  assert(loadfile(path))(...)
+  app=coroutine.create(assert(loadfile(path)))
+  local opened,problem=coroutine.resume(app,...)
+  assert(opened,problem)
   assert(collect)
 end
 

@@ -15,7 +15,9 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-      - name: Package and publish
+        with:
+          fetch-depth: 0
+      - name: Verify archive bytes and publish
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
@@ -25,9 +27,30 @@ jobs:
             echo "Expected a semantic version tag."
             exit 1
           fi
+          tag_ref="refs/tags/$RELEASE_TAG"
+          if [[ "$(git cat-file -t "$tag_ref")" != tag ]]; then
+            echo "Use an annotated release tag with the SHA-256 of the tested ZIP."
+            exit 1
+          fi
+          expected="$(git for-each-ref --format='%(contents)' "$tag_ref" |
+            sed -nE 's/^IGS_ARCHIVE_SHA256: ([0-9a-f]{64})$/\1/p')"
+          if [[ ! "$expected" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Expected one IGS_ARCHIVE_SHA256: <digest> line in release tag annotation."
+            exit 1
+          fi
           archive="igs-control-${RELEASE_TAG}.zip"
-          git archive --format=zip --output="$archive" HEAD atm10 install.lua README.md docs assets tests tools
+          git archive --format=zip --output="$archive" HEAD atm10 install.lua README.md docs \
+            assets/control-suite.png assets/control-suite-workflows.png \
+            assets/screens/v040-launcher-wide.png assets/screens/v040-service-readiness.png \
+            assets/screens/v040-media-library.png assets/screens/v040-media-audio-disabled.png \
+            assets/screens/v040-media-silent-movie.png tests tools samples
+          actual="$(sha256sum "$archive" | cut -d' ' -f1)"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "Release archive differs from the tested bytes. Not publishing."
+            exit 1
+          fi
+          printf '%s  %s\n' "$actual" "$archive" > "$archive.sha256"
           flags=()
           if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$RELEASE_TAG" --verify-tag --title "IGS Control Suite ${RELEASE_TAG#v}" \
-            --notes-file "docs/releases/${RELEASE_TAG}.md" "${flags[@]}" install.lua "$archive"
+            --notes-file "docs/releases/${RELEASE_TAG}.md" "${flags[@]}" install.lua "$archive" "$archive.sha256"

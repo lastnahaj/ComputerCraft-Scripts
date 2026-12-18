@@ -1,5 +1,5 @@
 -- IGS Control Suite | pinned installer, no executable remote manifest
-local revision="411c77aa29c81b7842bcf166befb0f85580fc226"
+local revision="c7ee2f65259df1b89bdb47dc3c4b7985d10789f5"
 local base="https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/"..revision.."/atm10/"
 local target="/igs-control"
 local stage="/igs-control.stage"
@@ -19,6 +19,7 @@ local files={
   "colony-exporter/delivery.example.json",
   "colony-exporter/exporter.lua",
   "control-center.lua",
+  "coverage.lua",
   "create-monitor.lua",
   "diagnostics.lua",
   "draconic-monitor/LICENSE",
@@ -42,6 +43,8 @@ local files={
   "lib/registry.lua",
   "lib/state.lua",
   "lib/storage.lua",
+  "lib/write-guard.lua",
+  "media.lua",
   "orb-automation.lua",
   "orb.example.json",
   "power-monitor.lua",
@@ -56,6 +59,7 @@ local files={
   "stockpile/restock.lua",
   "stockpile/targets.example.json",
   "storage-browser.lua",
+  "worksite.lua",
 }
 local action = (...)
 if action == "rollback" then

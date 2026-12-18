@@ -1,0 +1,47 @@
+name: Attach verified offline installer
+on:
+  workflow_run:
+    workflows: [Publish release]
+    types: [completed]
+  workflow_dispatch:
+
+# The v0.5.0 tag uses the release workflow in its original tested commit.
+# Build the companion on main only after verifying the published archive.
+permissions:
+  contents: read
+jobs:
+  attach:
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.event == 'push' &&
+        github.event.workflow_run.head_sha == '1ba7113ac84762dc5b988fe4e17043a3ecd15fe7'))
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check the tag and both installer payloads
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse 'refs/tags/v0.5.0^{commit}')" = 1ba7113ac84762dc5b988fe4e17043a3ecd15fe7
+          gh release download v0.5.0 --pattern igs-control-v0.5.0.zip --pattern install.lua --dir published
+          cmp published/install.lua install.lua
+          python3 tools/build_offline.py published/igs-control-v0.5.0.zip \
+            ddc4c21288e8809d6fea8323346855c45ee8546044e929dca18112b5a19ffaaa igs-offline-v0.5.0.lua
+          echo '3181d86500f66bcc919fce0b0fe2f6c4533245a7f6fb1400c5f385870751049b  igs-offline-v0.5.0.lua' | sha256sum -c -
+          for asset in igs-offline-v0.5.0.lua docs/README-v0.5.0.md; do
+            name=$(basename "$asset")
+            if gh release view v0.5.0 --json assets --jq '.assets[].name' | grep -Fxq "$name"; then
+              gh release download v0.5.0 --pattern "$name" --dir published
+              cmp "published/$name" "$asset"
+            else
+              gh release upload v0.5.0 "$asset"
+            fi
+          done

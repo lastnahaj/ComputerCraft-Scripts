@@ -1,97 +1,35 @@
-# Screen previews
+# Terminal captures
 
-These captures come from the Lua screens running against sample peripherals in a mocked CC: Tweaked environment. The renderer uses a desktop monospace font. Values are illustrative.
+Copyright © 2026 Infinite Gaming Servers. By LastNahaj.
 
-[Launcher and overview](#launcher-and-overview) · [Energy and reactors](#energy-and-reactors) · [Storage and logistics](#storage-and-logistics) · [Inventory and diagnostics](#inventory-and-diagnostics)
+[Current v0.5.0 screenshots are in the application gallery.](previews/README.md)
 
-## Launcher and overview
+**Rendered from Control Suite v0.4.0 output with sample data.** The published PNGs use the real Lua terminal grids and an alternate documentation font. They are not in-world screenshots or records of live machine activity.
 
-### Launcher
+[Open the three-screen workflow sheet](../assets/control-suite-workflows.png). On a small display, open the relevant image on its own rather than trying to read every label in the sheet.
 
-Wide displays show a category sidebar and application cards. Small monitors use the compact list.
+## Start from the launcher
 
-![Launcher first page](../assets/screens/launcher.png)
+[![Compact v0.4.0 launcher displaying fixture peripherals](../assets/control-suite.png)](../assets/control-suite.png)
 
-![Launcher second page with Colony, Reactor, Draconic, and the inventory modules](../assets/screens/launcher-more.png)
+**40×14 terminal cells.** This is the actual compact mode, not a resized wide layout. [Full-width layout, 72×17 cells](../assets/screens/v040-launcher-wide.png).
 
-### Control Center
+## Check a worker's observed state
 
-![Control Center power tab](../assets/screens/control-center.png)
+[![Coverage Service readiness fixture: Alerts stopped, History stale, Restock running in Preview](../assets/screens/v040-service-readiness.png)](../assets/screens/v040-service-readiness.png)
 
-### Installer
+**72×22 terminal cells.** Alerts is configured but stopped. History's last sample is 190 seconds old and marked stale. Restock has a 4-second-old sample and is running in Preview. The read-only page did not start or command any worker.
 
-![Installer showing a completed installation](../assets/screens/installer.png)
+## Tell whether Media Room will use speakers
 
-## Energy and reactors
+[![Synthetic test clip decoded as SILENT MOVIE with an explicit empty speaker list](../assets/screens/v040-media-silent-movie.png)](../assets/screens/v040-media-silent-movie.png)
 
-### Energy
+**40×15 terminal cells.** One decoded frame from the synthetic [Playback Test](../samples/README.md). An explicitly empty speaker list disables audio. [Library with two detected mock speakers](../assets/screens/v040-media-library.png) · [Library showing audio off](../assets/screens/v040-media-audio-disabled.png)
 
-![Energy dashboard](../assets/screens/energy.png)
+The media captures do not verify physical speaker output, timing or the monitor's in-world appearance.
 
-### Powah
+## Provenance
 
-![Powah dashboard](../assets/screens/powah.png)
-
-### Mekanism
-
-![Mekanism dashboard](../assets/screens/mekanism.png)
-
-### Mekanism SCADA
-
-![SCADA annunciator inputs showing a simulated facility alarm](../assets/screens/scada.png)
-
-### Extreme Reactors
-
-![Extreme Reactors dashboard](../assets/screens/reactor.png)
-
-### Draconic
-
-![Draconic reactor dashboard](../assets/screens/draconic.png)
-
-## Storage and logistics
-
-### Storage
-
-![Storage browser with quantities](../assets/screens/storage.png)
-
-### AE2
-
-![AE2 dashboard on a wide monitor](../assets/screens/ae2-wide.png)
-
-[View the compact AE2 layout](../assets/screens/ae2.png).
-
-### Stockpile
-
-![Stockpile dashboard with an entry below target](../assets/screens/stockpile.png)
-
-### Colony
-
-![Colony dry-run preview with one unresolved request](../assets/screens/colony.png)
-
-## Inventory and diagnostics
-
-### Inventory
-
-![Inventory overview](../assets/screens/inventory.png)
-
-### Apiary Output
-
-![Apiary output inventory](../assets/screens/apiary.png)
-
-### Orb Inventory
-
-![Orb inventory](../assets/screens/orb.png)
-
-### Diagnostics
-
-![Peripheral diagnostics overview](../assets/screens/diagnostics.png)
-
-## Refresh the captures
-
-From the repository root, use Lua 5.2 and Java 21 to regenerate the images.
-
-```sh
-mkdir screen-grids
-lua5.2 tests/screens.lua screen-grids
-java tools/RenderScreens.java screen-grids assets/screens
-```
+* The launcher, service readiness and media cells were recorded from the actual `v0.4.0` Lua programs using offline monitor fixtures. Coverage status and speaker endpoint names are sample values.
+* Text uses [DejaVu Sans Mono Bold and DejaVu Sans 2.37](https://dejavu-fonts.github.io/License.html), derived from Bitstream Vera (© 2003 Bitstream, Inc.; Bitstream Vera is a trademark of Bitstream, Inc.). DejaVu changes are public domain. No font files, rendered ComputerCraft glyphs or extracted ComputerCraft artwork are distributed.
+* The renderer uses actual recorded positions, palette values and text. IGSV1 frame data is drawn as 2×3 raster cells. The workflow sheet adds margins and explanatory captions outside the captured terminal areas.

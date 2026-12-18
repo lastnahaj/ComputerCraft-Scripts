@@ -1,4 +1,4 @@
-local R = {version = "0.3.0-beta.1"}
+local R = {version = "0.5.0"}
 
 local function hasType(device, ...)
   for _, kind in ipairs({...}) do
@@ -34,6 +34,30 @@ function R.power(device, profile)
     or R.energyMeter(device) or (m.getEnergy and (m.getEnergyCapacity or m.getMaxEnergy))
 end
 
+-- AP detectors share a getter name, but represent three different quantities.
+function R.flowKind(device)
+  if not device.methods.getTransferRate then return nil end
+  local t=device.types
+  local fluid,chemical,energy=t.fluid_detector,t.gas_detector,t.energy_detector
+  if fluid then return not chemical and not energy and "fluid" or nil end
+  if chemical then return not energy and "chemical" or nil end
+  if energy then return "energy" end
+end
+
+function R.flowCount(value)
+  if type(value)=="number" and value>=0 and value<=9007199254740991 and value%1==0 then return value end
+end
+
+-- Match the peripheral type, not the modem name. Never probe by calling a machine.
+function R.worksite(device)
+  local t, m = device.types, device.methods
+  if t.digitalMiner and m.getState and m.getToMine and m.isRunning then return "miner", "miner" end
+  local flow=R.flowKind(device)
+  if flow then return "flow",flow end
+  if t.block_reader and m.getBlockState then return "sensors", "block" end
+  if t.environment_detector and m.getDimension and m.getBiome then return "sensors", "environment" end
+end
+
 function R.createDevice(device)
   local m=device.methods
   if m.getStationName and m.isTrainPresent then return "station" end
@@ -50,6 +74,15 @@ end
 
 local inventory = requirement("Connect an exposed inventory", function(d) return d.methods.list end)
 local bridge = requirement("Connect a bridge with getItems or listItems", storage)
+
+-- Worker paths and configuration are shared by the supervisor and readiness panel.
+R.services = {
+  {"alerts","alerts.lua","/igs-control-data/alerts.json"},
+  {"history","history.lua","/igs-control-data/history.json"},
+  {"restock","stockpile/restock.lua","/igs-control-data/restock.json"},
+  {"orb","orb-automation.lua","/igs-control-data/orb.json"},
+  {"colony","colony-exporter/exporter.lua","/igs-control-data/colony.json"},
+}
 
 R.apps = {
   {id="center", name="IGS Control Center", category="System Tools", path="control-center.lua"},
@@ -85,23 +118,35 @@ R.apps = {
   {id="restock", name="IGS Stockpile Restock", category="Automation", path="stockpile/restock.lua", mode="restock", requirements={bridge}},
   {id="fluids", name="IGS Fluid Inventory", category="Storage", path="fluids.lua"},
   {id="alerts", name="IGS Factory Alerts", category="System Tools", path="alerts.lua"},
+  {id="coverage", name="IGS Coverage", category="System Tools", path="coverage.lua"},
+  {id="miner", name="IGS Digital Miner", category="Resource Production", path="worksite.lua", mode="worksite",
+    requirements={requirement("Connect a Mekanism Digital Miner", function(d) return R.worksite(d)=="miner" end)}},
+  {id="flow", name="IGS Flow Meters", category="Resource Production", path="worksite.lua", mode="worksite",
+    requirements={requirement("Connect an AP Fluid, Gas or Energy Detector", function(d) return R.worksite(d)=="flow" end)}},
+  {id="sensors", name="IGS Site Sensors", category="System Tools", path="worksite.lua", mode="worksite",
+    requirements={requirement("Connect a Block Reader or Environment Detector", function(d) return R.worksite(d)=="sensors" end)}},
   {id="create", name="IGS Create", category="Resource Production", path="create-monitor.lua",
     requirements={requirement("Connect a Create station or gauge", R.createDevice)}},
   {id="orbAutomation", name="IGS Powah Orb Automation", category="Automation", path="orb-automation.lua"},
   {id="history", name="IGS Factory History", category="Energy", path="history.lua"},
   {id="fleet", name="IGS Turtle Fleet", category="System Tools", path="fleet/monitor.lua"},
+  {id="media", name="IGS Media Room", category="Media", path="media.lua"},
 }
+
+function R.describe(name)
+  local kinds={peripheral.getType(name)}
+  if not kinds[1] then return nil end
+  local device={name=name,types={},methods={},key=(name.." "..table.concat(kinds," ")):lower()}
+  for _,kind in ipairs(kinds) do device.types[kind]=true end
+  for _,method in ipairs(peripheral.getMethods(name) or {}) do device.methods[method]=true end
+  return device
+end
 
 function R.scan()
   local devices = {}
   for _, name in ipairs(peripheral.getNames()) do
-    local kinds = {peripheral.getType(name)}
-    if kinds[1] then
-      local device = {name=name, types={}, methods={}, key=(name.." "..table.concat(kinds, " ")):lower()}
-      for _, kind in ipairs(kinds) do device.types[kind] = true end
-      for _, method in ipairs(peripheral.getMethods(name) or {}) do device.methods[method] = true end
-      devices[#devices+1] = device
-    end
+    local device=R.describe(name)
+    if device then devices[#devices+1]=device end
   end
   table.sort(devices, function(a, b) return a.name < b.name end)
   return devices

@@ -4,26 +4,27 @@ local program=shell.getRunningProgram()
 local root=fs.getDir(program)
 local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local config=dofile(fs.combine(root,"lib/config.lua"))
+local guard=dofile(fs.combine(root,"lib/write-guard.lua"))
 local station="/igs-control-data/services.json"
 local protocol="igs_services_stop"
-local modules={
-  {"alerts","alerts.lua"},
-  {"history","history.lua"},
-  {"restock","stockpile/restock.lua"},
-  {"orb","orb-automation.lua"},
-  {"colony","colony-exporter/exporter.lua"},
-}
+local modules=dofile(fs.combine(root,"lib/registry.lua")).services
 
 if action=="stop" then
   if os._igsServices then os.queueEvent(protocol);print("Stopping IGS services")
   else print("IGS services are stopped") end
   return
 elseif action=="status" then
-  if not os._igsServices then print("IGS services are stopped");return end
+  if not os._igsServices then print("IGS services are stopped") end
   for _,module in ipairs(modules) do
-    local entry=os._igsServices[module[1]]
-    if entry then print(module[1]..": "..entry.status) end
+    local entry=UI.serviceHealth(module[1])
+    if entry.present then
+      local stamp=entry.age and (entry.age.."s ago") or "no sample"
+      local detail=entry.detail and entry.detail~="Running" and (" | "..entry.detail) or ""
+      local binding=entry.binding and (" | "..entry.binding) or ""
+      print(module[1]..": "..entry.label.." | "..stamp..binding..detail)
+    end
   end
+  for _,line in ipairs(guard.status()) do print(line) end
   return
 end
 
@@ -51,6 +52,7 @@ if action=="start" and shell.openTab then
 end
 
 local running={}
+local group=guard.group()
 local function worker(module)
   local id,relative=module[1],module[2]
   local spec=settings.services[id]
@@ -59,16 +61,21 @@ local function worker(module)
   local panel=fs.combine(root,"lib/panel.lua")
   local headless=setmetatable({}, {__index=UI})
   local function report(message) status.status=tostring(message):sub(1,120) end
+  local function publish(rows,interval,fault)
+    status.interval=interval or 10
+    if type(rows)~="table" or fault then
+      status.phase="fault"
+      report(fault or "Worker did not return rows")
+      return
+    end
+    status.rows,status.updated=rows,os.epoch("utc")
+    status.phase="running"
+    report("Running")
+  end
   function headless.loop(_,_,collect,interval)
     while true do
-      local ok,rows=pcall(collect)
-      if ok then
-        status.rows=rows
-        status.updated=os.epoch("utc")
-        report("Running")
-      else
-        report(rows)
-      end
+      local ok,rows,fault=pcall(collect)
+      publish(ok and rows or nil,interval,not ok and tostring(rows) or fault)
       sleep(interval or 10)
     end
   end
@@ -79,10 +86,13 @@ local function worker(module)
       return dofile(file)
     end,
     IGS_SERVICE=true,
+    IGS_AUTOMATION_GROUP=group,
+    IGS_SERVICE_SAMPLE=publish,
     print=report,
     printError=report,
   },{__index=_ENV})
   while true do
+    status.phase="starting"
     report("Starting")
     local ok,err=pcall(function()
       local run=assert(loadfile(path,"t",env))
@@ -90,6 +100,8 @@ local function worker(module)
       elseif id=="colony" then run("","--service")
       else run("") end
     end)
+    guard.finishGroup(group,id)
+    status.phase="fault"
     report(ok and "Exited. Retrying in 30s" or err)
     sleep(30)
   end
@@ -98,14 +110,28 @@ end
 local function waitForStop()
   while true do
     local event=os.pullEventRaw()
-    if event==protocol or event=="terminate" then return end
+    if event==protocol or event=="terminate" then
+      group.closing=true
+      if event==protocol and guard.inFlight(group) then
+        -- Allow an already-started write to finish. No new cycle can acquire.
+        local deadline=os.startTimer(5)
+        while guard.inFlight(group) do
+          local nextEvent,id=os.pullEventRaw()
+          if nextEvent=="terminate" or (nextEvent=="timer" and id==deadline) then break end
+        end
+        os.cancelTimer(deadline)
+      end
+      return
+    end
   end
 end
 
 local tasks={waitForStop}
 for _,module in ipairs(selected) do
   local entry=module
-  running[entry[1]]={status="Starting"}
+  local spec=settings.services[entry[1]]
+  running[entry[1]]={status="Starting",phase="starting",config=entry[3],
+    binding=entry[1]=="restock" and spec.bridge or nil}
   tasks[#tasks+1]=function() worker(entry) end
 end
 if action=="start" then
@@ -118,5 +144,7 @@ end
 os._igsServices=running
 print("IGS services running")
 local ok,err=pcall(parallel.waitForAny,table.unpack(tasks))
+-- An interrupted, still-running Lua write is not known to have failed safely.
+guard.finishGroup(group)
 os._igsServices=nil
 if not ok then error(err,0) end

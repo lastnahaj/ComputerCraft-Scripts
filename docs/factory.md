@@ -73,7 +73,13 @@ The exporter keeps a per-request ledger and records a pending delivery before ea
 
 Copy `/igs-control/history.example.json` to `/igs-control-data/history.json` and open **Energy → Factory History**. Configure up to 12 named channels. Use `transfer` for measured FE/t through an Energy Detector, `energy` for a device's stored energy, or `item` for the count of a registry ID in an inventory.
 
-While the dashboard runs, it saves up to 120 samples per channel with a minimum spacing of 30 seconds. It restores those samples on restart. The item trend shows net inventory change, which includes items removed downstream.
+Add optional measured-flow channels to your existing file; use the two entries in [the flow example](examples/history-flow.json) rather than replacing your current channels. Use `fluid-flow` with an AP `fluid_detector` (mB/t) or `chemical-flow` with an AP `gas_detector` (native chemical units/t). Find the exact wired names in **Diagnostics**, then open Factory History from the **Energy** category or run `igs-control/history.lua top`. The standard example, sampling cadence, channel limit and service settings are unchanged.
+
+Each point is the detector's reported transfer during its previous tick, not a rate averaged over time. A measured zero is a valid sample, not a stall alarm. Offline, incompatible and failed reads never add points. The screen separates these conditions from a retained last-valid reading; saved readings older than 65 seconds are marked stale. In a flow trend, `|` marks a break longer than 35 seconds between saved readings, or a clock reversal, and does not say why the gap occurred. Each channel keeps up to 120 successful observations.
+
+Keep an existing channel's `id`, device and kind unchanged to preserve its saved series. If you want to measure a different device or quantity, use a new channel ID so histories aren't mixed. Before rolling back to v0.4.0, stop History (and its supervisor if active), back up `history.json`, `history-state.json` and its `.previous` copy, then remove the two newer channel kinds from the older build's active config or restore your pre-upgrade config and state. v0.4.0 does not read the new channel kinds. Keep the upgraded files separately if you want to restore their series later. These readers cannot tell if a replacement detector reuses the same wired name and type, and they never change a transfer limit or other machine setting.
+
+While the dashboard runs, it normally samples at most once every 30 seconds. It restores those samples on restart. The item trend shows net inventory change, which includes items removed downstream.
 
 ## Turtle Fleet
 
@@ -86,6 +92,8 @@ A turtle is marked offline after 35 seconds without a report. Use a trusted netw
 [CC: Tweaked Rednet](https://tweaked.cc/module/rednet.html) · [Turtle API](https://tweaked.cc/module/turtle.html)
 
 ## Background services
+
+See [Local automation write ownership](write-safety.md) for same-computer conflict handling, safe handover and interrupted writes.
 
 Run `igs-control/setup.lua services` and edit `/igs-control-data/services.json`. Enable the runner and each service you want. Restock requires a bridge name in this file. The individual module configurations still determine whether an automation service can move items.
 
