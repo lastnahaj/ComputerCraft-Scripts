@@ -2,7 +2,7 @@ local realDofile = dofile
 local now = 100000
 os.epoch = function() return now end
 local present, devices, types, settings, collect
-local alertJournal
+local alertJournal,controls
 local UI = {}
 colors={orange=2,lightGray=256,red=16384,cyan=512}
 
@@ -40,7 +40,10 @@ dofile=function(path)
   if path=="atm10/lib/panel.lua" then return UI end
   if path=="atm10/lib/state.lua" then
     return {
-      read=function() return alertJournal or {} end,
+      read=function(file)
+        if file:find('notifications.json',1,true) then return controls or {} end
+        return alertJournal or {}
+      end,
       write=function(_,value) alertJournal=value end,
     }
   end
@@ -90,7 +93,10 @@ settings.enabled=true
 collect()
 collect()
 assert(calls==1,"Expected one capped request with duplicate scan suppression")
+loadApp("atm10/stockpile/restock.lua","bridge")
 now=now+60000
+collect()
+assert(calls==1,"Restart replayed a request without evidence")
 jobs={{id=1}}
 collect()
 assert(calls==1,"Expected active job to block submission")
@@ -138,6 +144,7 @@ loadApp("atm10/stockpile/restock.lua","bridge")
 collect()
 assert(calls==3,"Legacy request was not submitted")
 
+alertJournal=nil
 local alarm, messages = true,0
 present={relay=true,chat=true,detector=true}
 types={relay="redstone_relay",chat="chat_box",detector="energy_detector"}
@@ -172,6 +179,8 @@ end
 alarm=false;collect()
 alarm=true;now=now+30000;collect()
 assert(messages==2,"Unknown chat API must not broadcast")
+assert(alertJournal.pending.SCADA,"Unsent chat was not recorded")
+loadApp("atm10/alerts.lua")
 settings.chat.api="options"
 now=now+30000;collect()
 assert(messages==3,"Expected targeted modern chat notification")
@@ -180,6 +189,23 @@ now=now+30000
 loadApp("atm10/alerts.lua")
 collect()
 assert(messages==3 and #alertJournal.events==5,"Restart duplicated an existing alert")
+settings.chat.recovery=true
+devices.chat.sendMessage=function(message,opts)
+  assert(opts.player=="Operator" and message=="Cleared: SCADA")
+  messages=messages+1
+  return true
+end
+controls={muteUntil=now+60000}
+alarm=false;collect()
+assert(messages==3 and alertJournal.pending.SCADA=="clear")
+now=now+60000
+loadApp("atm10/alerts.lua");collect()
+assert(messages==4 and not alertJournal.pending.SCADA,"Recovery chat missing after restart")
+alarm=true;collect()
+controls.ack={SCADA=alertJournal.since.SCADA}
+now=now+30000;collect()
+assert(messages==4 and not alertJournal.pending.SCADA,"Acknowledged alert was sent")
+controls=nil
 
 alertJournal=nil
 local water={}

@@ -16,7 +16,7 @@ local function test()
     downloads=downloads+1
     return {readAll=function()return data end,close=function()end,getResponseCode=function()return 200 end}
   end
-  assert(shell.run("/igs-src/install.lua") and downloads==55)
+  assert(shell.run("/igs-src/install.lua") and downloads==63)
   assert(fs.exists("/igs-control/lib/write-guard.lua"))
   fs.makeDir("/igs-control-data")
   write("/igs-control-data/launcher.json",'{"version":1,"favorites":{"restock":true}}')
@@ -103,6 +103,12 @@ local function test()
   stop()
   assert(#guard.status()==1)
   start("b_bridge")
+  waitFor(function()return worker() and worker().updated end,"Restart did not poll")
+  assert(calls.b_bridge==1 and worker().rows[2].display:find("Review pending",1,true),"Restart duplicated an unresolved craft")
+  stop()
+  local store=dofile("/igs-control/lib/state.lua")
+  store.write("/igs-control-data/restock/b_bridge.json",{}) -- simulated reconciliation
+  start("b_bridge")
   waitFor(function()return calls.b_bridge==2 end,"Clean supervisor stop prevented restart")
   stop()
   assert(#guard.status()==1)
@@ -111,6 +117,7 @@ local function test()
   assert(multishell.setFocus(home))
   waitFor(function()return #guard.status()==0 end,"Exiting standalone through Launcher did not release ownership")
 
+  store.write("/igs-control-data/restock/a_bridge.json",{})
   hang="a_bridge"
   start("a_bridge")
   waitFor(function()return calls.a_bridge==2 end,"Expected the synthetic suspended write")

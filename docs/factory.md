@@ -1,6 +1,6 @@
 # Factory monitoring and automation
 
-Create `/igs-control-data` on the CC: Tweaked computer if it does not exist. Use `igs-control/setup.lua <module>` to copy a template into the data directory, or copy the installed examples manually using the paths below. Setup preserves existing files. Edit the copies in the data directory so suite updates preserve your settings.
+Use the [Operations wizard](operations.md) for graphical settings. For manual configuration, create `/igs-control-data` on the CC: Tweaked computer if it does not exist. Use `igs-control/setup.lua <module>` to copy a template into the data directory, or copy the installed examples manually using the paths below. Setup preserves existing files. Edit the copies in the data directory so suite updates preserve your settings.
 
 ## Stockpile Restock
 
@@ -11,7 +11,8 @@ The example starts in preview. Compare the observed stock to the network before 
 - `targets` maps item IDs to the desired stored quantity.
 - `batch` caps an individual request. It defaults to 64 and accepts whole numbers from 1 to 1,024.
 - Restocking checks the bridge's pattern and active craft status before requesting an item. It submits at most one batch per minute while running. Bridges exposing a task list pause requests while it reports active jobs. On modern bridges the app also tracks a job it submitted while the bridge is still calculating.
-- The older **Stockpile** entry still previews the original flat target file.
+- **Stockpile** accepts the same settings or a flat item map. A blank launcher path uses the saved restock file when available. Restock treats a legacy flat map as preview only.
+- Requests are recorded under `/igs-control-data/restock/` before submission. A restarted worker checks for the expected stock increase. If output was consumed immediately or the result is unclear, inspect the queue and use **Updates and recovery → Review restock jobs** only after reconciling the request.
 
 See the [ME/RS Bridge crafting API](https://docs.advanced-peripherals.de/0.8/peripherals/base_storage_bridge/#crafting) for supported hardware.
 
@@ -37,7 +38,7 @@ Copy `/igs-control/alerts.example.json` to `/igs-control-data/alerts.json`, then
 
 An Energy Detector threshold is in FE/t. Other energy devices use their native stored-energy units. See [SCADA relay wiring](scada.md) for signals. Rules show unknown when a required sample is unavailable.
 
-Optional chat is off in the example. Set `chat.enabled`, the Chat Box peripheral, and the recipient's player name. On newer Chat Boxes using the options-table API, set `chat.api` to `"options"`. Alerts notify on activation, with at least 30 seconds between messages. An alert that clears before its queued message is sent drops out of the queue.
+Optional chat is off in the example. Set `chat.enabled`, the Chat Box peripheral, and the recipient's player name. On newer Chat Boxes using the options-table API, set `chat.api` to `"options"`. Alerts notify on activation, with at least 30 seconds between messages. The latest pending transition survives a restart. Set `chat.recovery` to true to request clear messages. Otherwise clearing the condition drops a queued activation. A rule can specify `severity` as `info`, `warning` or `critical`. Acknowledgement affects that activation only.
 
 The **Log** button shows the last 128 triggered or cleared alerts. The log is kept in `/igs-control-data/alert-history.json`. Use `igs-control/setup.lua edit alerts` to edit rules and chat settings from the computer.
 
@@ -75,7 +76,7 @@ Copy `/igs-control/history.example.json` to `/igs-control-data/history.json` and
 
 Add optional measured-flow channels to your existing file; use the two entries in [the flow example](examples/history-flow.json) rather than replacing your current channels. Use `fluid-flow` with an AP `fluid_detector` (mB/t) or `chemical-flow` with an AP `gas_detector` (native chemical units/t). Find the exact wired names in **Diagnostics**, then open Factory History from the **Energy** category or run `igs-control/history.lua top`. The standard example, sampling cadence, channel limit and service settings are unchanged.
 
-Each point is the detector's reported transfer during its previous tick, not a rate averaged over time. A measured zero is a valid sample, not a stall alarm. Offline, incompatible and failed reads never add points. The screen separates these conditions from a retained last-valid reading; saved readings older than 65 seconds are marked stale. In a flow trend, `|` marks a break longer than 35 seconds between saved readings, or a clock reversal, and does not say why the gap occurred. Each channel keeps up to 120 successful observations.
+Each point is the detector's reported transfer during its previous tick, not a rate averaged over time. A measured zero is a valid sample, not a stall alarm. Offline, incompatible and failed reads never add points. The screen separates these conditions from a retained last-valid reading; saved readings older than 65 seconds are marked stale. In a flow trend, `|` marks a break longer than 35 seconds between saved readings, or a clock reversal, and does not say why the gap occurred. Set top-level `retain` to 2 through 720 successful observations per channel. The default is 120. Larger histories need additional disk space for staged writes and previous copies. Item and energy channels report net changes and a time-to-empty estimate from the latest two closely spaced samples when declining.
 
 Keep an existing channel's `id`, device and kind unchanged to preserve its saved series. If you want to measure a different device or quantity, use a new channel ID so histories aren't mixed. Before rolling back to v0.4.0, stop History (and its supervisor if active), back up `history.json`, `history-state.json` and its `.previous` copy, then remove the two newer channel kinds from the older build's active config or restore your pre-upgrade config and state. v0.4.0 does not read the new channel kinds. Keep the upgraded files separately if you want to restore their series later. These readers cannot tell if a replacement detector reuses the same wired name and type, and they never change a transfer limit or other machine setting.
 

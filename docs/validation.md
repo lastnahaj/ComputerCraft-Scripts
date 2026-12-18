@@ -8,6 +8,16 @@ Inspection confirmed the target-first storage export signature, the modern craft
 
 ## Automated checks
 
+### v0.6.0 Factory Operations
+
+Both installers deliver the same 63 files from [the runtime commit](https://github.com/lastnahaj/ComputerCraft-Scripts/commit/f935d644590cc40cfd97e0371c03de298291309c). Use the [release checksums](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.6.0/v0.6.0.sha256) to verify the archive, installers and guide. Run the builder from that ZIP with its matching SHA-256. Older builds require their own bundled tools.
+
+Each of ten independent runs starts with a fresh extraction, rechecks the installer bytes and rebuilds the offline asset. Run the seven emulator sessions described below using the v0.6.0 file names and pin, plus `tests/operations-craftos.lua` on a fresh drive with the extracted source mounted at `/igs-src`. Look for `IGS_OPERATIONS_PASS`. This eighth session exercises real shell dispatch, saved filters, a simulated wall monitor, shared readings, device assignments, wizard edits, mute, acknowledgement, reconciliation and installed file checks. Only the two History sessions share a drive.
+
+The ROM import uses a simulated transfer event with HTTP disabled. Pre-release HTTP responses come from the extracted archive. These results do not certify Minecraft drag-and-drop, live hardware or audible playback.
+
+To prepare a future runtime, run `python -B tools/build_online.py --inventory` before committing the program files. After the runtime commit, generate `install.lua` with `python -B tools/build_online.py`. Commit the release separately and run `python -B tests/verify_pin.py` from an LF checkout.
+
 ### v0.5.1 Colony fix
 
 Both installers carry the same 55 files from [the pinned runtime](https://github.com/lastnahaj/ComputerCraft-Scripts/commit/a4db333c84257ae58a730372970b7014f60dce0d). The ownership fixture reports 300,000,000,000 bytes free and checks the exact value in the Colony log. It also verifies that Colony waits for the Orb writer to release the shared inventory and can deliver after restart.

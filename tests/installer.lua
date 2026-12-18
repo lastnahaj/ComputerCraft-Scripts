@@ -1,10 +1,12 @@
 local originalPrint = print
 local root, stage, backup = "/igs-control", "/igs-control.stage", "/igs-control.backup"
 local entries, failedDownload, failedMove, downloads
+local free=1000000
 local function parent(path) return path:match("^(.*)/[^/]+$") end
 
 fs = {
-  combine=function(dir, name) return dir.."/"..name end,
+  getFreeSpace=function() return free end,
+  combine=function(dir, name) return dir=="" and name or dir.."/"..name end,
   getDir=parent,
   exists=function(path) return entries[path]~=nil end,
   isDir=function(path) return entries[path]==true end,
@@ -15,7 +17,8 @@ fs = {
     end
   end,
   open=function(path, mode)
-    assert(mode=="w" and entries[parent(path)]==true)
+    if mode=="rb" then return {readAll=function() return entries[path] end,close=function()end} end
+    assert(mode=="wb" and entries[parent(path)]==true)
     return {write=function(value) entries[path]=value end,close=function() end}
   end,
   move=function(from,to)
@@ -34,7 +37,9 @@ fs = {
   end,
 }
 
-http = {get=function(url)
+textutils={unserializeJSON=function(data) return data:match("^%s*{") or data:match("^%s*%[") end}
+http = {get=function(url,_,binary)
+  assert(binary)
   local revision,relative=url:match("^https://raw%.githubusercontent%.com/lastnahaj/ComputerCraft%-Scripts/([0-9a-f]+)/atm10/(.+)$")
   assert(revision and #revision==40 and relative)
   downloads=downloads+1
@@ -42,6 +47,8 @@ http = {get=function(url)
   local file=assert(io.open("atm10/"..relative,"rb"))
   local content=file:read("*a")
   file:close()
+  content=content:gsub("\r\n","\n")
+  if failedDownload=="corrupt" then content=content.." " end
   return {getResponseCode=function() return 200 end,readAll=function() return content end,close=function() end}
 end}
 
@@ -53,7 +60,8 @@ local function run(previous, downloadFailure, promotionFailure)
   entries["/startup.lua"]="existing startup"
   entries["/igs-control-data/settings"]="existing settings"
   if previous then entries[root]=true;entries[root.."/launcher.lua"]="previous launcher" end
-  install()
+  local ok=pcall(install)
+  assert(ok==(not downloadFailure and not promotionFailure and free>0 and not os._igsServices and not os._igsAutomationOwners))
   assert(entries["/startup.lua"]=="existing startup")
   assert(entries["/igs-control-data/settings"]=="existing settings")
 end
@@ -68,7 +76,7 @@ for _,path in ipairs({"stockpile/restock.lua","fluids.lua","alerts.lua","create-
   "coverage.lua","worksite.lua","media.lua"}) do
   assert(entries[root.."/"..path],"Missing installed file: "..path)
 end
-assert(not entries[stage] and not entries[backup] and downloads==55,"Expected exactly 55 pinned runtime files")
+assert(not entries[stage] and not entries[backup] and downloads==63,"Expected exactly 63 pinned runtime files")
 run(true)
 assert(entries[root.."/launcher.lua"]~="previous launcher")
 assert(entries[backup.."/launcher.lua"]=="previous launcher")
@@ -82,6 +90,20 @@ install("rollback")
 assert(entries[root.."/launcher.lua"]=="previous launcher")
 assert(entries[root..".rollback/launcher.lua"]==updated and not entries[backup])
 assert(downloads==updateDownloads)
+free=0
+run(true)
+assert(downloads==0 and not entries[stage])
+free=1000000
+os._igsServices={}
+run(true)
+assert(downloads==0 and not entries[stage])
+os._igsServices=nil
+os._igsAutomationOwners={active=true}
+run(true)
+assert(downloads==0 and not entries[stage])
+os._igsAutomationOwners=nil
+run(true,"corrupt")
+assert(downloads==1 and entries[root.."/launcher.lua"]=="previous launcher" and not entries[backup])
 run(true,true)
 assert(entries[root.."/launcher.lua"]=="previous launcher" and not entries[backup])
 run(true,false,true)

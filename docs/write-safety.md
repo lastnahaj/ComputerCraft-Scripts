@@ -19,6 +19,10 @@ Different names may still reach the same AE2/RS network, device, storage control
 3. Run `igs-control/services.lua status` on that computer to see worker states and exact local write owners, including standalone programs when no supervisor is running. A local conflict displays **Writer blocked** and identifies the holder. A blocked app doesn't take over automatically.
 4. Exit the standalone app or run `igs-control/services.lua stop`, then check that its write resources are no longer listed. Only then relaunch the desired app or restart its supervisor. If you change an Orb's input, Orb or output names, stop it before changing the configuration, and resolve any active batch before starting it again. The control command does not cancel accepted Minecraft crafts or reverse deliveries.
 
+## Device assignments and saved requests
+
+[Operations](operations.md) can restrict local craft and inventory claims to a computer ID. Apply the same assignment independently on each computer. The rule cannot detect aliases or other computers. Restock saves intent before submission in `/igs-control-data/restock/`. If it cannot confirm the outcome after restart it holds the request for review. Older versions ignore these holds. Reconcile before downgrading.
+
 ## If a write was interrupted
 
 A normal supervisor stop allows up to five seconds for an in-progress guarded cycle to finish. A timed-out or interrupted cycle can leave **Review before reboot** next to its resource in `services.lua status`. That does **not** prove the last request failed. Waiting, reopening the program or stopping the supervisor again cannot clear this local hold.

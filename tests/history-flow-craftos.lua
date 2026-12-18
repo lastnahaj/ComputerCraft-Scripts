@@ -28,7 +28,7 @@ local function test()
       downloads=downloads+1
       return {getResponseCode=function()return 200 end,readAll=function()return bytes end,close=function()end}
     end
-    assert(shell.run("/igs-src/install.lua") and downloads==55)
+    assert(shell.run("/igs-src/install.lua") and downloads==63)
     assert(read("/igs-control/history.lua")==read("/igs-src/atm10/history.lua"))
     fs.makeDir(base)
     write(base.."/launcher.json",'{"version":1,"favorites":{"history":true}}')

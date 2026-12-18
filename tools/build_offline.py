@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+from collections import defaultdict, deque
 import io
 from pathlib import Path
 import re
@@ -45,27 +46,73 @@ def read_payload(archive):
     return files
 
 
+def pack(data):
+    """Printable references use two base-93 distance digits and one length digit."""
+    index = defaultdict(lambda: deque(maxlen=24))
+    output = bytearray()
+    pos = 0
+    while pos < len(data):
+        length, offset = 1, 0
+        for start in reversed(index[data[pos:pos+5]]):
+            distance = pos - start
+            if distance > 93 * 93:
+                break
+            limit = min(distance, 97, len(data)-pos)
+            if limit <= length or limit < 5:
+                continue
+            size = 5
+            while size < limit and data[start+size] == data[pos+size]:
+                size += 1
+            if size > length:
+                length, offset = size, distance-1
+        if length == 1:
+            output.extend(b"~~" if data[pos] == 126 else data[pos:pos+1])
+        else:
+            output.extend((126, 33+offset//93, 33+offset%93, 28+length))
+        for i in range(pos, pos+length):
+            index[data[i:i+5]].append(i)
+        pos += length
+    return bytes(output)
+
+
+def checksum(name, data):
+    return zlib.crc32(name.encode() + b"\0" + data)
+
+
+def space(files):
+    directories = set()
+    required = 500
+    for name, data in files.items():
+        parts = name.split("/")
+        directories.update("/".join(parts[:i]) for i in range(1, len(parts)))
+        required += max(500, len(data))
+    return required + 500 * len(directories)
+
+
+def template(files, online):
+    def read(name):
+        return Path(__file__).with_name(name).read_text(encoding="ascii").rstrip() + "\n"
+    crc = files["lib/checksum.lua"].decode("ascii")
+    return (f"local online = {str(online).lower()}\n"
+            f"local checksum = (function()\n{crc}\nend)()()\n"
+            + read("download.lua" if online else "unpack.lua") + read("offline.lua"))
+
+
 def build(source, expected):
     digest = hashlib.sha256(source).hexdigest()
     if digest != expected.lower():
         raise ValueError(f"Release ZIP SHA-256 mismatch: {digest}")
     with zipfile.ZipFile(io.BytesIO(source)) as archive:
         files = read_payload(archive)
-    directories = set()
     entries = []
-    required = 500  # The stage itself and each directory cost a block on CC drives.
+    required = space(files)
     for name, data in sorted(files.items()):
-        parts = name.split("/")
-        directories.update("/".join(parts[:i]) for i in range(1, len(parts)))
-        required += max(500, len(data))
-        checksum = zlib.crc32(name.encode() + b"\0" + data)
-        entries.append(f'  {{"{name}", {checksum}, {lua_string(data)}}},')
-    required += 500 * len(directories)
-    template = Path(__file__).with_name("offline.lua").read_text(encoding="ascii")
+        packed = lua_string(pack(data))
+        entries.append(f'  {{"{name}", {checksum(name,data)}, {packed}, {len(data)}}},')
     header = f"-- IGS Control Suite | Source ZIP SHA-256 {digest}\n"
     payload = (f"local required = {required}\nlocal files = {{\n" + "\n".join(entries)
                + f'\n}}\nassert(#files == {len(files)}, "Incomplete installer")\n')
-    return (header + payload + template).encode("ascii")
+    return (header + payload + template(files, False)).encode("ascii")
 
 
 if __name__ == "__main__":

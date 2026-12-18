@@ -60,6 +60,9 @@ local function verify()
   local sentinels = {
     ["/startup.lua"] = "-- existing boot file",
     ["/startup/igs-services.lua"] = "-- existing service entry",
+    ["/igs-control-data/operations.json"] = '{"displays":{},"devices":{}}',
+    ["/igs-control-data/notifications.json"] = '{"ack":{"Coolant":1}}',
+    ["/igs-control-data/restock/bridge.json"] = '{"id":"minecraft:glass","count":32,"before":0}',
     ["/igs-control-data/services.json"] = '{"enabled":false}',
     ["/igs-control-data/orb-state.json"] = '{"pending":7}',
     ["/igs-control-data/colony/deliveries.json"] = '{"requests":{"42":{"sent":3}}}',

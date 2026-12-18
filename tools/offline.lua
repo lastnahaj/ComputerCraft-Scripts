@@ -1,6 +1,6 @@
 -- The builder prepends the space requirement and an ordered list of payload files.
 local target = "/igs-control"
-local stage = target .. ".offline-stage"
+local stage = target .. (online and ".stage" or ".offline-stage")
 local backup = target .. ".backup"
 local displaced = target .. ".rollback"
 
@@ -34,17 +34,6 @@ local function switch(source, previous)
   if replacing then print("Previous copy: " .. previous) end
 end
 
-local checksumTable = {}
-local function checksum(path, body)
-  local crc = 0xffffffff
-  local bytes = path .. "\0" .. body
-  for i = 1, #bytes do
-    local index = bit32.band(bit32.bxor(crc, bytes:byte(i)), 255)
-    crc = bit32.bxor(bit32.rshift(crc, 8), checksumTable[index])
-  end
-  return bit32.bnot(crc)
-end
-
 local function stageFile(path, expected, body)
   assert(checksum(path, body) == expected, "Damaged installer entry: " .. path)
   local output = fs.combine(stage, path)
@@ -76,17 +65,10 @@ local function install()
   if type(free) == "number" and free < required then
     error(("Need %d free bytes for staging. Available: %d."):format(required, free), 0)
   end
-  for i = 0, 255 do
-    local value = i
-    for _ = 1, 8 do
-      local mask = bit32.btest(value, 1) and 0xedb88320 or 0
-      value = bit32.bxor(bit32.rshift(value, 1), mask)
-    end
-    checksumTable[i] = value
-  end
+  if online then assert(http and http.get,"HTTP disabled. Use the offline installer.") end
   fs.makeDir(stage)
   for i, file in ipairs(files) do
-    stageFile(table.unpack(file))
+    stageFile(file[1],file[2],readEntry(file))
     if i % 10 == 0 then print(("Verified %d/%d files"):format(i, #files)) end
   end
   requireUnused(backup)
@@ -98,6 +80,7 @@ local action = (...)
 checkIdle()
 assert(not fs.exists(target) or fs.isDir(target), "Invalid program folder: " .. target)
 if action == "rollback" then
+  if online then requireUnused(stage) end
   assert(fs.isDir(backup), "Missing backup: " .. backup)
   switch(backup, displaced)
   print("Restored previous installation.")

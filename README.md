@@ -4,11 +4,13 @@
 
 # IGS Control Suite for ComputerCraft
 
-**27 apps for All the Mods 10.** Find a stalled production line, check the coolant supply or preview a restock order from one CC: Tweaked computer.
+**Factory Operations · v0.6.0**
 
-[Install](#quick-install) · [Find an app](#find-an-app) · [Background services](#background-services) · [Rollback](#update-and-rollback) · [Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
+Build a control wall from one CC: Tweaked computer. Keep power, storage and coolant in view, follow up on alerts, and open any of the 27 apps from the same launcher.
 
-**v0.5.1** targets ATM10 8.7, Minecraft 1.21.1 and NeoForge 21.1.268. The reference profile loaded CC: Tweaked 1.120.2 and Advanced Peripherals 0.8.2a. Only apps using those peripherals need the add-on. An Advanced Monitor adds touch controls.
+[Install](#quick-install) · [Factory Operations](#factory-operations) · [Find an app](#find-an-app) · [Background services](#background-services) · [Rollback](#update-and-rollback) · [Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases)
+
+**v0.6.0** targets ATM10 8.7, Minecraft 1.21.1 and NeoForge 21.1.268. The reference profile loaded CC: Tweaked 1.120.2 and Advanced Peripherals 0.8.2a. Only apps using those peripherals need the add-on. An Advanced Monitor adds touch controls.
 
 ## Quick install
 
@@ -16,7 +18,7 @@ Use the computer's own terminal. For upgrades, [stop the suite and check your ba
 
 ### One file with HTTP disabled
 
-1. Download [igs-offline-v0.5.1.lua](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.5.1/igs-offline-v0.5.1.lua) on your PC. Leave the file as Lua.
+1. Download [igs-offline-v0.6.0.lua](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.6.0/igs-offline-v0.6.0.lua) on your PC. Leave the file as Lua.
 2. On the in-game computer, enter each command on its own line.
 
    ~~~text
@@ -27,20 +29,20 @@ Use the computer's own terminal. For upgrades, [stop the suite and check your ba
 3. At the transfer prompt, drag that one file onto the computer screen. Once the prompt returns, run the installer and then launch the suite.
 
    ~~~text
-   igs-offline-v0.5.1.lua
+   igs-offline-v0.6.0.lua
    igs-control/launcher.lua
    ~~~
 
-The file takes **328,946 bytes**. Allow another **291,921 free bytes** for staging. You can install as a player without operator permissions, a server panel, a restart or changes to HTTP settings.
+The file takes **217,342 bytes**. Allow another **337,847 free bytes** for staging. You can install as a player without operator permissions, a server panel, a restart or changes to HTTP settings.
 
 If the transfer limit is lower, use [folder-by-folder import](#manual-install-http-disabled). **If the host disables file transfers, both import methods are unavailable.** Ask the host which installation method they support. URL playback still requires HTTP.
 
 ### Online install
 
-With HTTP enabled and GitHub reachable, run these commands from `/`. The installer fetches 55 files from a fixed commit. The [older beta](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.3.0-beta.1) installs 22 apps.
+With HTTP enabled and GitHub reachable, run these commands from `/`. The installer fetches 63 files from a fixed commit. The [older beta](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.3.0-beta.1) installs 22 apps.
 
 ~~~text
-wget https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/v0.5.1/install.lua igs-install.lua
+wget https://raw.githubusercontent.com/lastnahaj/ComputerCraft-Scripts/v0.6.0/install.lua igs-install.lua
 igs-install.lua
 igs-control/launcher.lua
 ~~~
@@ -50,7 +52,7 @@ igs-control/launcher.lua
 <details>
 <summary>Import smaller batches from the standalone ZIP</summary>
 
-1. Extract [igs-control-v0.5.1.zip](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.5.1/igs-control-v0.5.1.zip) on your PC. Open `atm10`. Use the loose files inside it.
+1. Extract [igs-control-v0.6.0.zip](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/download/v0.6.0/igs-control-v0.6.0.zip) on your PC. Open `atm10`. Use the loose files inside it.
 2. Choose an unused staging name. On the in-game computer, run the following commands and drag in the files directly inside `atm10`.
 
    ~~~text
@@ -65,6 +67,20 @@ igs-control/launcher.lua
 5. Run `mv igs-control.new igs-control`, then `igs-control/launcher.lua`. To roll back this manual install, stop the suite, move the new program folder aside and rename the previous folder to `igs-control`.
 
 </details>
+
+## Factory Operations
+
+Press **O** or tap **OPS** in the launcher. Run `igs-control/setup.lua wizard` to start with a guided hardware check.
+
+| What you want to do | Where to go |
+| --- | --- |
+| Put power on one monitor and tank levels on another | **Displays and widgets** → choose each monitor, enable wall output and arrange its widgets. Open **Dashboard** to run the wall. |
+| Find a disconnected machine | **Devices and rooms** → name the device and assign its room. Saved devices stay listed when offline. |
+| Review a coolant warning | **Notifications** → acknowledge that incident, check recent recoveries or mute chat for 15 minutes. |
+| Tune stock targets and history | **Settings** → **Module settings**. Review the draft before saving. |
+| Check an upgrade or an interrupted craft | **Updates and recovery** → validate files, inspect backups or review pending restock jobs. |
+
+[Dashboard controls and setup guide](docs/operations.md) · [Standalone player guide](docs/README-v0.6.0.md)
 
 ## Find an app
 
@@ -103,17 +119,17 @@ Use **Coverage → Services** to check each worker's last sample. Restock, Orb a
 
 ## Update and rollback
 
-Close the apps, run `igs-control/services.lua stop` and confirm shutdown with `igs-control/services.lua status`. Reconcile pending transfers before restarting writers. Keep `/igs-control-data`, including the Orb and Colony ledgers, and your startup files.
+Close the apps, run `igs-control/services.lua stop` and confirm shutdown with `igs-control/services.lua status`. Reconcile pending transfers before restarting writers. Keep `/igs-control-data`, including the Restock, Orb and Colony ledgers, and your startup files.
 
-- **Update** with the matching installer. Move any existing `/igs-control.backup` to an unused name first. The offline installer checks each staged file before moving the old program folder there.
-- **Restore** with `igs-offline-v0.5.1.lua rollback` or `igs-install.lua rollback`. The outgoing version goes to `/igs-control.rollback`. Move an existing rollback folder aside first.
+- **Update** with the matching installer. Move any existing `/igs-control.backup` to an unused name first. Both installers check free space, active writers and each staged file before moving the old program folder there.
+- **Restore** with `igs-offline-v0.6.0.lua rollback` or `igs-install.lua rollback`. The outgoing version goes to `/igs-control.rollback`. Move an existing rollback folder aside first.
 - **Interrupted install** with a missing program folder and an intact backup? Run the offline rollback command first. Inspect and move aside any leftover `/igs-control.offline-stage` or online `/igs-control.stage` before retrying. If space is tight, move files you want to keep to another drive.
 
 ## Verification
 
 Ten independent CraftOS-PC runs covered simulated file transfer through the ROM import command, installation with HTTP off, launch, updates, rollback, low disk space, interrupted writes and preservation of saved data. The previews use sample peripherals. Live Minecraft drag-and-drop, ATM10 machines and audible speaker output still need in-world checks. [Test scope and reproduction](docs/validation.md)
 
-Both v0.5.1 installers include the Colony startup fix for large drives. The regression test checks the full 300 GB reading in the exporter log. [Standalone player guide](docs/README-v0.5.1.md)
+Each run also exercises Operations, monitor paging, configuration saves, job recovery and the Colony 300 GB regression. Pre-release online tests serve pinned files through simulated HTTP.
 
 [Changelog](atm10/CHANGELOG.md) · [Upstream credits and licenses](atm10/UPSTREAM-AUDIT.md)
 
