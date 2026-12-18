@@ -34,15 +34,26 @@ igs-control/launcher.lua
 
 ## Manual install (HTTP disabled)
 
-Use this method when CC: Tweaked cannot download files. It requires access to the Minecraft world files, such as through AMP File Manager. You do not need to enable HTTP.
+Use CC: Tweaked’s built-in `import` command from your own in-game computer. No server restart, server file access, or HTTP is needed. The server must allow CC: Tweaked drag-and-drop file transfers.
 
-1. On the in-game computer, run `id` and note its computer ID.
-2. Download the ZIP for the version you want from [GitHub Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases). For the current public beta, use `igs-control-v0.3.0-beta.1.zip`. If an administrator has provided a standalone release ZIP, use that ZIP instead. Extract it on your PC.
-3. Stop the Minecraft server. Open `<world>/computercraft/computer/<id>/` in the server instance and back up that computer's folder. If you are updating, move the old `igs-control/` program folder aside. Keep `igs-control-data/`, any automation ledgers, and the computer's startup files intact.
-4. Create a clean `igs-control/` folder inside the computer's folder. Copy the **contents** of the ZIP's `atm10/` folder into it. The resulting file should be `<world>/computercraft/computer/<id>/igs-control/launcher.lua`, not inside an extra `atm10/` folder.
-5. Restart the server and run `igs-control/launcher.lua` on the computer. For a monitor attached on top, run `igs-control/launcher.lua top`. Open **Diagnostics** and check your devices before starting any background workers. Review existing automation settings before enabling writes.
+1. Download the matching ZIP from [GitHub Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases), or use your standalone release ZIP. Extract it on your PC and open `atm10`. **Do not drop the ZIP itself.**
+2. Open the in-game computer’s own terminal, not an external monitor. Run:
 
-To roll back a manual install, stop the server and restore the backed-up `igs-control/` program folder. Preserve your saved data and startup files. Features that require remote URLs still need HTTP; the manual install does not change server settings.
+   ```text
+   cd /
+   mkdir igs-control.new
+   cd /igs-control.new
+   import
+   ```
+
+   At the prompt, drag the **loose files** directly inside `atm10` from your desktop file manager onto the computer screen.
+3. Recreate the subfolders under `/igs-control.new`. For each subfolder, `cd` into it, enter `import`, and drag in that folder’s loose files. For example, run `mkdir /igs-control.new/lib`, `cd /igs-control.new/lib`, and `import`, then drag in the files from `atm10/lib`. Repeat for any deeper folders. If a batch is too large, split it and run `import` for each batch.
+4. When all files are in place, run `cd /`. If updating, stop any running Control Suite apps and workers **on this computer**. Move the previous program folder aside with `mv igs-control igs-control.previous`, using an unused backup name. Leave `igs-control-data` and startup files intact.
+5. Run `mv igs-control.new igs-control` and then `igs-control/launcher.lua`. For a monitor directly attached above the computer, run `igs-control/launcher.lua top`. Open **Diagnostics** before starting background workers.
+
+**Rollback:** Stop the suite on that computer, move the new program folder aside, and rename the saved program folder back to `igs-control`. Leave data and startup files alone.
+
+If the server blocks file transfers too, ask the host which import methods they allow. Streaming and other features that fetch URLs still require HTTP.
 
 ## Find an app
 
