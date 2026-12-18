@@ -3,6 +3,9 @@ on:
   push:
     tags:
       - 'v*'
+    # The original v0.5.0 tag predates the separate offline installer.
+    branches: [main]
+    paths: [docs/releases/v0.5.0.sha256]
 permissions:
   contents: read
 jobs:
@@ -20,14 +23,24 @@ jobs:
       - name: Verify archive bytes and publish
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ github.ref_type == 'tag' && github.ref_name || 'v0.5.0' }}
         run: |
           set -euo pipefail
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.]+)?$ ]]; then
             echo "Expected a semantic version tag."
             exit 1
           fi
-          tag_ref="refs/tags/$RELEASE_TAG"
+          # Checkout may point its local tag at the peeled commit. Fetch the
+          # original tag object into a separate local namespace for inspection.
+          tag_ref="refs/igs-release/$RELEASE_TAG"
+          git fetch --no-tags origin "refs/tags/$RELEASE_TAG:$tag_ref"
+          revision="$(git rev-parse "$tag_ref^{commit}")"
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$revision" = "$GITHUB_SHA"
+          else
+            test "$revision" = 1ba7113ac84762dc5b988fe4e17043a3ecd15fe7
+            git merge-base --is-ancestor "$revision" HEAD
+          fi
           if [[ "$(git cat-file -t "$tag_ref")" != tag ]]; then
             echo "Use an annotated release tag with the SHA-256 of the tested ZIP."
             exit 1
@@ -39,7 +52,7 @@ jobs:
             exit 1
           fi
           archive="igs-control-${RELEASE_TAG}.zip"
-          git archive --format=zip --output="$archive" HEAD atm10 install.lua README.md docs \
+          git archive --format=zip --output="$archive" "$revision" atm10 install.lua README.md docs \
             assets/control-suite.png assets/control-suite-workflows.png \
             assets/screens/v040-launcher-wide.png assets/screens/v040-service-readiness.png \
             assets/screens/v040-media-library.png assets/screens/v040-media-audio-disabled.png \
@@ -50,7 +63,14 @@ jobs:
             exit 1
           fi
           printf '%s  %s\n' "$actual" "$archive" > "$archive.sha256"
+          assets=(install.lua "$archive" "$archive.sha256")
+          if [[ "$RELEASE_TAG" == v0.5.0 ]]; then
+            python3 tools/build_offline.py "$archive" "$expected" igs-offline-v0.5.0.lua
+            cp docs/README-v0.5.0.md .
+            sha256sum -c docs/releases/v0.5.0.sha256
+            assets+=(igs-offline-v0.5.0.lua README-v0.5.0.md docs/releases/v0.5.0.sha256)
+          fi
           flags=()
           if [[ "$RELEASE_TAG" == *-* ]]; then flags+=(--prerelease); fi
           gh release create "$RELEASE_TAG" --verify-tag --title "IGS Control Suite ${RELEASE_TAG#v}" \
-            --notes-file "docs/releases/${RELEASE_TAG}.md" "${flags[@]}" install.lua "$archive" "$archive.sha256"
+            --notes-file "docs/releases/${RELEASE_TAG}.md" "${flags[@]}" "${assets[@]}"
