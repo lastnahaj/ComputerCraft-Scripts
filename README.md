@@ -32,6 +32,18 @@ igs-control/launcher.lua
 3. Open an app. If a module is unavailable, select it to see the required device or method. Use `igs-control/setup.lua` to list configuration templates.
 4. Start with monitoring. For a writing module, confirm the device, targets, and preview output before enabling it in its own config.
 
+## Manual install (HTTP disabled)
+
+Use this method when CC: Tweaked cannot download files. It requires access to the Minecraft world files, such as through AMP File Manager. You do not need to enable HTTP.
+
+1. On the in-game computer, run `id` and note its computer ID.
+2. Download the ZIP for the version you want from [GitHub Releases](https://github.com/lastnahaj/ComputerCraft-Scripts/releases). For the current public beta, use `igs-control-v0.3.0-beta.1.zip`. If an administrator has provided a standalone release ZIP, use that ZIP instead. Extract it on your PC.
+3. Stop the Minecraft server. Open `<world>/computercraft/computer/<id>/` in the server instance and back up that computer's folder. If you are updating, move the old `igs-control/` program folder aside. Keep `igs-control-data/`, any automation ledgers, and the computer's startup files intact.
+4. Create a clean `igs-control/` folder inside the computer's folder. Copy the **contents** of the ZIP's `atm10/` folder into it. The resulting file should be `<world>/computercraft/computer/<id>/igs-control/launcher.lua`, not inside an extra `atm10/` folder.
+5. Restart the server and run `igs-control/launcher.lua` on the computer. For a monitor attached on top, run `igs-control/launcher.lua top`. Open **Diagnostics** and check your devices before starting any background workers. Review existing automation settings before enabling writes.
+
+To roll back a manual install, stop the server and restore the backed-up `igs-control/` program folder. Preserve your saved data and startup files. Features that require remote URLs still need HTTP; the manual install does not change server settings.
+
 ## Find an app
 
 | Area | Launcher entries | What they do |
