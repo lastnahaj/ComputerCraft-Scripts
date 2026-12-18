@@ -1,0 +1,138 @@
+-- Read-only dashboard. Share expensive readings across all visible displays.
+local M={}
+M.kinds={"Power","Storage","Reactor","Fluids","Alerts","History","Services"}
+M.matches={
+  Power=function(d,r) return d.methods.getEnergy or r.energyMeter(d) end,
+  Storage=function(d) return d.methods.getItems or d.methods.listItems end,
+  Reactor=function(d) return d.methods.getFuelAmount and d.methods.getNumberOfControlRods
+    or d.methods.getActualBurnRate and d.methods.getDamagePercent or d.methods.getReactorInfo end,
+  Fluids=function(d) return d.methods.tanks end,
+}
+
+function M.layout(displays,name)
+  local profile=displays[name]
+  if profile then return profile end
+  profile={widgets={},sources={},columns=0}
+  for _,kind in ipairs(M.kinds) do profile.widgets[#profile.widgets+1]=kind end
+  return profile
+end
+
+local function history(UI,store,channel)
+  local saved=assert(store.read("/igs-control-data/history-state.json"))
+  local names={}
+  for id in pairs(saved) do names[#names+1]=id end
+  table.sort(names)
+  channel=channel or names[1]
+  local points=saved[channel] and saved[channel].samples
+  if not points or #points==0 then return "No history",channel or "Start History" end
+  local last=points[#points]
+  local low,high=last.value,last.value
+  local first=math.max(1,#points-19)
+  for i=first,#points do low=math.min(low,points[i].value);high=math.max(high,points[i].value) end
+  local glyphs,graph="._-=+*#@",""
+  for i=first,#points do
+    local index=high==low and 4 or 1+math.floor(7*(points[i].value-low)/(high-low))
+    graph=graph..glyphs:sub(index,index)
+  end
+  local age=os.epoch("utc")-last.time
+  return (age<0 or age>65000) and "Stale "..channel or channel.."  "..UI.value(last.value),graph
+end
+
+function M.reader(UI,registry,store,storage,devices,labels)
+  local cache={}
+  local function find(kind,name)
+    for _,device in ipairs(devices) do
+      if (not name or device.name==name) and M.matches[kind](device,registry) then return device end
+    end
+  end
+  local function measure(kind,name,source)
+    if kind=="History" then return history(UI,store,name) end
+    if kind=="Alerts" then
+      local data=assert(store.read("/igs-control-data/alert-history.json"))
+      local total,first=0
+      for label,active in pairs(data.states or {}) do
+        if active then total=total+1;first=first or label end
+      end
+      if not data.states then return "No journal","Run Factory Alerts" end
+      return total.." recorded active",first or "Last saved state",total>0 and colors.orange or colors.lime
+    end
+    if kind=="Services" then
+      local total,fault=0,0
+      for id in pairs(os._igsServices or {}) do
+        total=total+1
+        if UI.serviceHealth(id).label~="Running" then fault=fault+1 end
+      end
+      return total.." workers",fault.." need attention",fault>0 and colors.orange or colors.cyan
+    end
+    if not source then return name and "Offline / wrong API" or "No source",name or "Check devices",colors.orange end
+    name=source.name
+    local alias=labels[name] and labels[name].alias or name
+    local function read(method) return UI.call(name,method) end
+    local function ratio(value,max,unit)
+      if type(value)~="number" or value<0 then return "Unavailable",alias,colors.orange end
+      local pct=type(max)=="number" and max>0 and value/max or nil
+      return UI.value(value)..unit..(pct and ("  %.0f%%"):format(pct*100) or ""),alias,colors.cyan,pct
+    end
+    if kind=="Power" then
+      if registry.energyMeter(source) then return ratio(read("getTransferRate"),nil," FE/t") end
+      return ratio(read("getEnergy"),UI.first(name,{"getEnergyCapacity","getMaxEnergy"})," native")
+    elseif kind=="Storage" then
+      local counts,problem=storage.snapshot(UI,name)
+      if not counts then return problem,alias,colors.orange end
+      local total=0
+      for _,count in pairs(counts) do total=total+count end
+      return UI.value(total).." items",alias
+    elseif kind=="Fluids" then
+      local tanks=read("tanks")
+      if type(tanks)~="table" then return "Unavailable",alias,colors.orange end
+      local total=0
+      for _,tank in pairs(tanks) do total=total+assert(tonumber(tank.amount)) end
+      return UI.value(total).." mB",alias
+    elseif source.methods.getActualBurnRate then
+      return ratio(read("getActualBurnRate"),nil," burn/t")
+    elseif source.methods.getReactorInfo then
+      local info=read("getReactorInfo")
+      return type(info)=="table" and tostring(info.status or "Unknown") or "Unavailable",alias
+    end
+    return ratio(read("getFuelAmount"),UI.first(name,{"getFuelAmountMax","getFuelCapacity"})," fuel")
+  end
+  return function(kind,name)
+    local source=M.matches[kind] and find(kind,name)
+    if source then name=source.name end
+    local key=kind.."|"..(name or "")
+    if not cache[key] then
+      local ok,value,note,color,fraction=pcall(measure,kind,name,source)
+      cache[key]=ok and {value,note,color,fraction} or {"Unavailable",name or "Check source",colors.orange}
+    end
+    return table.unpack(cache[key],1,4)
+  end
+end
+
+function M.draw(UI,screen,profile,page,read,name,interactive)
+  local w,h=screen.getSize()
+  UI.clear(screen)
+  local hits={}
+  if w<15 or h<6 then UI.line(screen,1,"Resize display");return hits,1 end
+  local max=math.max(1,math.floor(w/22))
+  local cols=math.min(max,profile.columns>0 and profile.columns or 3)
+  local count=cols*math.floor((h-2)/4)
+  local pages=math.max(1,math.ceil(#profile.widgets/count))
+  page=(page-1)%pages+1
+  UI.band(screen,1,(" IGS  %d/%d   %s"):format(page,pages,name),colors.cyan,colors.blue)
+  for slot=0,count-1 do
+    local kind=profile.widgets[(page-1)*count+slot+1]
+    if not kind then break end
+    local x,y=math.floor(slot%cols*w/cols)+1,2+4*math.floor(slot/cols)
+    local width=math.floor(w/cols)-1
+    local value,note,tone,fraction=read(kind,profile.sources[kind])
+    UI.card(screen,x,y,width,kind,value,note,tone or colors.cyan)
+    if fraction then
+      UI.strip(screen,x,y+3,width,"",colors.white,colors.brown)
+      UI.strip(screen,x,y+3,math.floor(width*math.min(1,fraction)),"",colors.white,colors.cyan)
+    end
+  end
+  UI.footer(screen,hits,interactive and {{"<",-1},{">",1},{"BACK","back"}} or {{"<",-1},{">",1}})
+  return hits,page
+end
+
+return M

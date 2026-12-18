@@ -4,7 +4,7 @@
 -- New modern AP read adapter; no crafting calls. Configure exact registry IDs in a local data file.
 local args={...}
 local bridge=assert(args[1],"Usage: preview <bridge name> <targets file> [monitor]")
-local targetsPath=assert(args[2],"Provide a target file")
+local targetsPath=args[2] or "/igs-control-data/restock.json"
 local monitor=args[3]; if monitor=="" then monitor=nil end
 local root=fs.getDir(fs.getDir(shell.getRunningProgram()))
 local P=dofile(fs.combine(root,"lib/panel.lua"))
@@ -12,6 +12,7 @@ local f=assert(fs.open(targetsPath,"r"),"Cannot open target file")
 local text=f.readAll();f.close()
 local targets=assert(textutils.unserializeJSON(text),"Invalid JSON")
 assert(type(targets)=="table","Targets must be a JSON object")
+if targets.targets~=nil then targets=assert(type(targets.targets)=="table" and targets.targets,"Invalid targets object") end
 local keysList={}
 for id,count in pairs(targets) do
   assert(type(id)=="string" and id:match("^[%w_.-]+:[%w_./-]+$"),"Invalid registry ID")

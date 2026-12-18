@@ -6,6 +6,7 @@ local UI=dofile(fs.combine(root,"lib/panel.lua"))
 local config=dofile(fs.combine(root,"lib/config.lua"))
 local guard=dofile(fs.combine(root,"lib/write-guard.lua"))
 local station="/igs-control-data/services.json"
+local store=dofile(fs.combine(root,"lib/state.lua"))
 local protocol="igs_services_stop"
 local modules=dofile(fs.combine(root,"lib/registry.lua")).services
 
@@ -64,8 +65,10 @@ local function worker(module)
   local function publish(rows,interval,fault)
     status.interval=interval or 10
     if type(rows)~="table" or fault then
+      local problem=fault or "Worker did not return rows"
+      if status.phase~="fault" or status.status~=problem then pcall(store.log,id,problem) end
       status.phase="fault"
-      report(fault or "Worker did not return rows")
+      report(problem)
       return
     end
     status.rows,status.updated=rows,os.epoch("utc")

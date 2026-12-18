@@ -1,4 +1,5 @@
 {
+  "retain": 120,
   "channels": [
     {"id": "factory-feed", "kind": "transfer", "peripheral": "energy_detector_0"},
     {"id": "main-buffer", "kind": "energy", "peripheral": "battery_0"},

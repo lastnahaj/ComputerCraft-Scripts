@@ -15,6 +15,24 @@ local observe=not IGS_SERVICE and os._igsServices and os._igsServices.restock
 local nextAttempt,position=0,1
 local outcomes={}
 local activeJob,activeId
+local store=dofile(fs.combine(root,"lib/state.lua"))
+-- One durable intent per bridge, shared across config paths. Never infer that
+-- an idle bridge means a previous submission was rejected.
+local ledger="/igs-control-data/restock/"..bridge:gsub("[^%w_-]",function(c)
+  return ("%%%02x"):format(c:byte())
+end)..".json"
+
+local function pending(counts)
+  local job=assert(store.read(ledger))
+  if not next(job) then return end
+  assert(job.bridge==bridge and config.item(job.id) and config.amount(job.before)
+    and config.amount(job.count) and job.count>0,"Invalid restock ledger")
+  if (counts[job.id] or 0)>=job.before+job.count then
+    store.write(ledger,{})
+  else
+    return "Review pending "..job.id.." x"..job.count.." in Operations"
+  end
+end
 
 local function targets(settings)
   if type(settings.targets)~="table" then return nil,"Add an item-to-quantity targets object" end
@@ -46,9 +64,12 @@ local function manage(ids,settings,counts,now)
   if activeJob then
     local status,finished=jobState(activeJob)
     if not finished then return status end
+    store.write(ledger,{})
     outcomes[activeId]=status
     activeJob,activeId=nil,nil
   end
+  local review=pending(counts)
+  if review then return review end
   local methods=UI.methods(bridge)
   local craftable=methods.isCraftable and "isCraftable" or methods.isItemCraftable and "isItemCraftable"
   local crafting=methods.isCrafting and "isCrafting" or methods.isItemCrafting and "isItemCrafting"
@@ -71,8 +92,10 @@ local function manage(ids,settings,counts,now)
         filter.count=math.min(deficit,settings.batch or 64)
         nextAttempt=now+60000
         position=index%#ids+1
+        store.write(ledger,{bridge=bridge,id=id,before=counts[id] or 0,count=filter.count,time=now})
         local result,err=UI.call(bridge,"craftItem",filter)
         guard.interrupted(writer,err)
+        if result==false then store.write(ledger,{}) end
         local accepted=result==true or type(result)=="table"
         outcomes[id]=accepted and ("Requested "..filter.count) or tostring(err or "Request rejected")
         if type(result)=="table" and type(result.isDone)=="function" then
@@ -90,6 +113,7 @@ end
 local function collect()
   local settings,err=config.read(path)
   if not settings then return {UI.heading("Restocking setup"),{err,colors.orange}},err end
+  if settings.targets==nil and settings.enabled==nil then settings={targets=settings} end
   local ids,problem=targets(settings)
   if not ids then return {{problem,colors.orange}},problem end
   if settings.batch~=nil and (not config.amount(settings.batch) or settings.batch<1 or settings.batch>1024) then

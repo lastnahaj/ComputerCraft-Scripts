@@ -8,7 +8,13 @@ local palette = {
   [colors.red]=0xEF4444, [colors.brown]=0x243B57,
 }
 
-function M.applyPalette(screen)
+local palettes={
+  Industrial={[colors.cyan]=0xFFBF45,[colors.blue]=0x302719,[colors.gray]=0x343436,[colors.brown]=0x504329},
+  Contrast={[colors.black]=0,[colors.gray]=0x111111,[colors.blue]=0x000040,[colors.lightGray]=0xEEEEEE,
+    [colors.white]=0xFFFFFF,[colors.cyan]=0x00FFFF,[colors.orange]=0xFFFF00},
+}
+function M.applyPalette(screen,theme)
+  local overrides=palettes[theme or os._igsTheme] or {}
   local previous = {}
   local function restore()
     for color, rgb in pairs(previous) do
@@ -19,7 +25,7 @@ function M.applyPalette(screen)
     local ok, err = pcall(function()
       for color, hex in pairs(palette) do
         previous[color] = {screen.getPaletteColor(color)}
-        screen.setPaletteColor(color, hex)
+        screen.setPaletteColor(color, overrides[color] or hex)
       end
     end)
     if not ok then restore();error(err,0) end

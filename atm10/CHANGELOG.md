@@ -1,5 +1,13 @@
 # IGS Control Suite changelog
 
+## 0.6.0 | Factory Operations
+
+- Open Operations from Launcher to arrange seven widgets on independently paged displays. Save sources, device labels, rooms, themes and filters.
+- Configure modules in the setup wizard. Check files, installed versions, backups, recent faults and pending jobs in Updates and recovery.
+- Share stock targets, journal requests before crafting, and optionally restrict local writers by computer ID.
+- Acknowledge active alerts, mute chat, retain queued transitions and opt into recovery messages. Choose history retention and inspect net changes.
+- Verify disk space and staged bytes in both installers. Pack the offline file for upgrades on small drives.
+
 ## 0.5.1
 
 - Fix Colony startup on large drives. The exporter can now log free space above the signed 32-bit limit.

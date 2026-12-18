@@ -24,11 +24,26 @@ function M.write(path,data)
   local ok,err=pcall(file.write,contents)
   file.close()
   if not ok then error(err,0) end
+  local check=assert(fs.open(stage,"r"),"Cannot verify saved data")
+  local readOk,saved=pcall(check.readAll)
+  check.close()
+  assert(readOk and saved==contents,"Incomplete saved data")
   if fs.exists(path) then
     if fs.exists(backup) then fs.delete(backup) end
     fs.move(path,backup)
   end
   fs.move(stage,path)
+end
+
+function M.log(source,message)
+  local path="/igs-control-data/operations-log.json"
+  local log=assert(M.read(path))
+  local last=log[#log]
+  message=tostring(message):sub(1,120)
+  if last and last.source==source and last.message==message then return end
+  log[#log+1]={source=source,time=os.epoch("utc"),message=message}
+  while #log>32 do table.remove(log,1) end
+  M.write(path,log)
 end
 
 return M

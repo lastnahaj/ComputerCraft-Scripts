@@ -7,6 +7,11 @@ local root = fs.getDir(shell.getRunningProgram())
 local UI = dofile(fs.combine(root, "lib/panel.lua"))
 local registry = dofile(fs.combine(root, "lib/registry.lua"))
 local preferences = dofile(fs.combine(root, "lib/preferences.lua"))
+local state = dofile(fs.combine(root,"lib/state.lua"))
+local settingsPath="/igs-control-data/operations.json"
+local options=state.read(settingsPath) or {}
+local explicit=name
+if not name and type(options.display)=="string" and peripheral.hasType(options.display,"monitor") then name=options.display end
 local screen = UI.open(name)
 local devices, missing, ready = {}, {}, 0
 local favorites, status = preferences.load()
@@ -25,6 +30,30 @@ local apps, hits = registry.apps, {}
 local query, draft, previousSelection
 local readyOnly = false
 local maxQuery = 64
+local previousTheme=os._igsTheme
+os._igsTheme=options.theme
+if options.remember then
+  if type(options.query)=="string" then query=options.query:sub(1,maxQuery) end
+  readyOnly=options.readyOnly==true
+  for i,label in ipairs(categories) do if options.category==label then category=i end end
+end
+local function remember()
+  local current=state.read(settingsPath)
+  if current and current.remember then
+    current.category,current.query,current.readyOnly=categories[category],query,readyOnly
+    state.write(settingsPath,current)
+  end
+end
+local function opsLabel()
+  local data=state.read("/igs-control-data/alert-history.json") or {}
+  local prefs=state.read("/igs-control-data/notifications.json") or {}
+  if type(data.states)~="table" then return "OPS" end
+  for label,active in pairs(data.states) do
+    if active and (prefs.ack or {})[label]~=((data.since or {})[label] or 0) then return "OPS!" end
+  end
+  return "OPS"
+end
+local badge=opsLabel()
 local footer = {{"<","prev"},{">","next"},{"OPEN","open"},{"EXIT","exit"}}
 
 local function clamp(value, lower, upper)
@@ -51,7 +80,7 @@ local descriptions={
 }
 local function layout()
   local w,h=screen.getSize()
-  local wide=w>=62 and h>=15
+  local wide=not options.compact and w>=62 and h>=15
   return wide,wide and 2*math.floor((h-4)/3) or math.max(1,h-3)
 end
 
@@ -152,6 +181,7 @@ local function drawWide(width,height,visible)
   UI.title(screen,"Control Suite")
   local version=registry.version
   UI.put(screen,width-#version,1,version,colors.lightGray,colors.blue)
+  UI.button(screen,hits,width-#version-9,1,7,badge,"ops",true)
   local summary, tone = appStatus(false)
   UI.band(screen,2,summary,tone,colors.blue)
   UI.strip(screen,2,4,rail-1," Browse",colors.cyan,colors.brown)
@@ -209,6 +239,9 @@ local function draw()
   local headingWidth = #title+1
   UI.put(screen,1,1,title.." ",colors.white,colors.blue)
   UI.put(screen,2,1,"IGS",colors.cyan,colors.blue)
+  local opsX=width>=36 and headingWidth+1 or 1
+  UI.button(screen,hits,opsX,1,5,badge,"ops",true)
+  if width>=36 then headingWidth=headingWidth+5 end
   UI.button(screen,hits,headingWidth+1,1,width-headingWidth,query and "CLEAR >" or categories[category].." >",
     query and "clear" or "category")
   local summary, tone = appStatus(true)
@@ -254,7 +287,11 @@ local function choose(label, candidates)
     for row = 1, visible do
       local item = off+row
       if candidates[item] then
-        UI.menuRow(screen,targets,1,row+2,width,candidates[item],item,item==index)
+        local address=candidates[item]
+        local info=(options.devices or {})[address] or {}
+        local title=info.alias and info.alias.." / "..address or address
+        if info.room then title=title.."  ["..info.room.."]" end
+        UI.menuRow(screen,targets,1,row+2,width,title,item,item==index)
       end
     end
     UI.footer(screen,targets,{{"<","prev"},{">","next"},{"SELECT","select"},{"BACK","back"}})
@@ -292,9 +329,11 @@ local function arguments(app)
     if app.mode=="restock" then return {bridge,monitor} end
     if app.mode=="stock" then
       if name then UI.band(screen,2,"Enter target path on computer",colors.white,colors.gray) end
-      write("Target JSON path (blank = example): ")
+      local default="/igs-control-data/restock.json"
+      if not fs.exists(default) then default=fs.combine(root,"stockpile/targets.example.json") end
+      write("Target JSON path (blank = "..default.."): ")
       local path=read()
-      return {bridge,path~="" and path or fs.combine(root,"stockpile/targets.example.json"),monitor}
+      return {bridge,path~="" and path or default,monitor}
     end
     if name then UI.band(screen,2,"Enter search on computer",colors.white,colors.gray) end
     write("Search (blank = all): ")
@@ -321,12 +360,15 @@ local function launch(app)
   print(app.name)
   local args = arguments(app)
   if not args then return end
-  local ok, result = pcall(shell.run,fs.combine(root,app.path),table.unpack(args))
+  local ok, result = pcall(shell.execute or shell.run,fs.combine(root,app.path),table.unpack(args))
   term.redirect(previous)
   -- A module may consume connection events while it owns the display.
   scan()
   if not ok then printError(result) end
-  if not ok or not result then status = "Module error. See computer terminal." end
+  if not ok or not result then
+    status = "Module error. See computer terminal."
+    pcall(state.log,app.name,result or "App returned an error")
+  end
 end
 
 local function toggleFavorite(index)
@@ -364,21 +406,29 @@ local function findAction(action)
   end
 end
 
+local restore = UI.applyPalette(screen)
 local function run()
   local shortcuts = {
     [keys.q]="exit", [keys.enter]="open", [keys.up]="up", [keys.down]="down",
     [keys.tab]="category", [keys.f]="favorite", [keys.left]="left", [keys.right]="right",
   }
+  if keys.o then shortcuts[keys.o]="ops" end
   if keys.r then shortcuts[keys.r]="ready" end
   if keys.escape then shortcuts[keys.escape]="clear" end
   scan()
   filterApps()
   draw()
+  local timer=os.startTimer and os.startTimer(15)
   while true do
     local event,a,x,y = os.pullEvent()
     local action, redraw
     if (event=="monitor_touch" and a==name) or (event=="mouse_click" and not name) then
       action = UI.hit(hits,x,y)
+    elseif timer and event=="timer" and a==timer then
+      timer=os.startTimer(15)
+      local current=opsLabel()
+      redraw=current~=badge
+      badge=current
     elseif event=="key" then
       if draft then
         if a==keys.enter then action="apply"
@@ -418,6 +468,21 @@ local function run()
       if draft then
         findAction(action)
       elseif action=="exit" then break
+      elseif action=="ops" then
+        pcall(remember)
+        local success=shell.execute(fs.combine(root,"operations.lua"),name or "","launcher")
+        if os._igsLauncherChanged then os._igsLauncherChanged=nil;break end
+        if not success then status="Operations closed with an error" end
+        options=state.read(settingsPath) or {}
+        restore()
+        name=explicit or (options.display and peripheral.hasType(options.display,"monitor") and options.display or nil)
+        if name and not peripheral.isPresent(name) then break end
+        screen=UI.open(name)
+        os._igsTheme=options.theme
+        restore=UI.applyPalette(screen)
+        badge=opsLabel()
+        scan()
+        filterApps(selectedId())
       elseif action=="find" then
         local width,height=screen.getSize()
         if width>=16 and height>=5 then
@@ -457,6 +522,7 @@ local function run()
         if type(action)=="number" then selected = action end
         local app=apps[selected]
         launch(app)
+        badge=opsLabel()
         filterApps(app and app.id)
       end
       if name and not peripheral.isPresent(name) then break end
@@ -466,8 +532,9 @@ local function run()
   end
 end
 
-local restore = UI.applyPalette(screen)
 local ok, err = pcall(run)
+os._igsTheme=previousTheme
+if ok and options.remember and not pcall(remember) then printError("Cannot save launcher filters") end
 pcall(function() UI.clear(screen);screen.setCursorPos(1,1) end)
 restore()
 if not ok then error(err,0) end

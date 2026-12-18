@@ -1,18 +1,11 @@
 -- Copy a module's example settings into its persistent data path.
 local module, targetModule=...
 local root=fs.getDir(shell.getRunningProgram())
-local templates={
-  {"alerts","alerts.example.json","alerts.json"},
-  {"colony","colony-exporter/delivery.example.json","colony.json"},
-  {"fleet","fleet/example.json","fleet.json"},
-  {"fluids","fluids.example.json","fluids.json"},
-  {"history","history.example.json","history.json"},
-  {"orb","orb.example.json","orb.json"},
-  {"restock","stockpile/restock.example.json","restock.json"},
-  {"scada","scada/example.json","scada.json"},
-  {"services","services.example.json","services.json"},
-  {"turtle-job","fleet/job.example.json","turtle-job.json"},
-}
+local templates=dofile(fs.combine(root,"lib/templates.lua"))
+if module=="wizard" then
+  assert(shell.execute(fs.combine(root,"operations.lua"),targetModule or "","wizard"))
+  return
+end
 
 if module=="boot" then
   local path="/startup/igs-services.lua"
@@ -26,7 +19,7 @@ if module=="boot" then
 end
 
 if not module then
-  print("Run setup with a module name:")
+  print("Use setup wizard or choose a module:")
   for _,entry in ipairs(templates) do print("  "..entry[1]) end
   print("Example: igs-control/setup.lua restock")
   print("Use setup edit <module> to edit settings, or setup boot to add startup.")

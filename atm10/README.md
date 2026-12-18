@@ -1,4 +1,4 @@
-# IGS Control Suite | ATM10 0.5.1
+# IGS Control Suite | ATM10 0.6.0
 
 Copyright © 2026 Infinite Gaming Servers. Project by LastNahaj. Original code and adapted modules retain their individual attribution and license notices; see [UPSTREAM-AUDIT.md](UPSTREAM-AUDIT.md).
 
@@ -11,6 +11,12 @@ IGS Control Suite is 27 in-game applications and views for monitoring and operat
 - Advanced Peripherals **0.8.2a** is required only for views depending on its exposed devices (ME/RS bridges, Colony Integrator, Flow Meters or Site Sensors, and optional chat notification). Mekanism, Powah, Create and reactor integrations require their respective pack mods and connected peripherals. See [coverage](../docs/coverage.md).
 - Factory History can optionally retain fluid and chemical samples from matching AP detectors. Measured zeroes are kept; missing samples are not filled in. See [the configuration and rollback instructions](../docs/factory.md#factory-history).
 - Real CraftOS-PC **2.8.3** testing checks file operations, setup, service startup/stop, configuration isolation, installation and rollback. This is an emulator, not Minecraft.
+
+## Factory Operations
+
+Press **O** in Launcher or run `igs-control/setup.lua wizard`. Assign individual widget sources in Displays. Explicitly enable wall outputs, then open Dashboard. The primary screen remains the controller. To start directly with the terminal dashboard, run `igs-control/operations.lua "" kiosk`. Exit with **Q**. The dashboard only reads telemetry.
+
+Use Settings to edit module drafts. Review devices before saving any enabled configuration. Stop writers before updates. A pending restock in `/igs-control-data/restock/` blocks repeat requests until the requested stock arrives or you reconcile the job in Updates and recovery. Keep these records during upgrades. See [Operations](../docs/operations.md).
 
 ## Start and operate
 

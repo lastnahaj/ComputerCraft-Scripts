@@ -25,6 +25,28 @@ local function registry()
   return os[slot]
 end
 
+-- Optional local allowlist. Each computer must carry its own assignment.
+local function authorized(keys)
+  local path="/igs-control-data/operations.json"
+  if not fs or not fs.exists then return true end
+  if not fs.exists(path) then path=path..".previous" end
+  if not fs.exists(path) then return true end
+  local file=fs.open(path,"r")
+  if not file then return nil,"Cannot read device assignments" end
+  local ok,data=pcall(file.readAll)
+  file.close()
+  local options=ok and textutils.unserializeJSON(data)
+  if type(options)~="table" or type(options.devices)~="table" then return nil,"Invalid device assignments" end
+  for _,key in ipairs(keys) do
+    local name=key:match("^craft:(.+)") or key:match("^inventory:(.+)")
+    local info=options.devices[name]
+    if info and info.writer~=nil and info.writer~=os.getComputerID() then
+      return nil,name.." assigned to computer "..tostring(info.writer)
+    end
+  end
+  return true
+end
+
 function M.claim(owner,...)
   if owner.closed or owner.group and owner.group.closing then return nil,"Writer is stopping" end
   if owner.uncertain then return nil,"Write interrupted; reconcile before rebooting this computer" end
@@ -44,6 +66,8 @@ function M.claim(owner,...)
     end
     return true
   end
+  local ok,why=authorized(keys)
+  if not ok then return nil,why end
   local held=registry()
   local count=0
   for _ in pairs(held) do count=count+1 end

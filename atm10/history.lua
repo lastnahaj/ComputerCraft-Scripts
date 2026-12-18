@@ -100,6 +100,10 @@ local function collect()
   if type(settings.channels)~="table" or #settings.channels<1 or #settings.channels>12 then
     return {{"Configure 1 to 12 channels",colors.orange}},"Configure 1 to 12 channels"
   end
+  retain=settings.retain or 120
+  if not config.amount(retain) or retain<2 or retain>720 then
+    return {{"Keep 2 to 720 samples",colors.orange}},"Invalid retention"
+  end
   local ids={}
   for _,channel in ipairs(settings.channels) do
     if type(channel)~="table" or type(channel.id)~="string" or not channel.id:match("^[%w_-]+$") or ids[channel.id]
@@ -172,8 +176,11 @@ local function collect()
         rows[#rows+1]={graph,colors.cyan}
         rows[#rows+1]=UI.row("Retention range",UI.value(low).." to "..UI.value(high))
         local previous=points[#points-1]
-        if channel.kind=="item" and latest.time>previous.time then
-          rows[#rows+1]=UI.row("Net inventory change/s",(latest.value-previous.value)*1000/(latest.time-previous.time))
+        if (channel.kind=="item" or channel.kind=="energy") and latest.time>previous.time
+            and latest.time-previous.time<=intervalMs+5000 and now-latest.time<=staleMs and now>=latest.time then
+          local rate=(latest.value-previous.value)*1000/(latest.time-previous.time)
+          rows[#rows+1]=UI.row(channel.kind=="item" and "Net inventory change/s" or "Net energy change/s",rate)
+          if rate<0 then rows[#rows+1]=UI.row("Empty at this rate",UI.value(-latest.value/rate).." s") end
         end
       end
     else rows[#rows+1]={"Waiting for a valid sample",colors.lightGray} end

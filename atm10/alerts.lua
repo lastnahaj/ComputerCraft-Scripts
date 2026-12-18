@@ -10,7 +10,8 @@ local store=dofile(fs.combine(root,"lib/state.lua"))
 local journalPath=fs.combine(fs.getDir(path),"alert-history.json")
 local service=not IGS_SERVICE and os._igsServices and os._igsServices.alerts
 local journal, journalError
-local states,events={},{}
+local states,events,pending,since={},{},{},{}
+local nextMessage=0
 local dirty,showHistory=false,false
 local currentRows={}
 local function loadJournal()
@@ -22,15 +23,22 @@ local function loadJournal()
 end
 if not service then
   journal,journalError=loadJournal()
-  if journal then states,events=journal.states or {},journal.events or {} end
+  if journal then
+    states,events=journal.states or {},journal.events or {}
+    pending,since=journal.pending or {},journal.since or {}
+    nextMessage=tonumber(journal.nextMessage) or 0
+    if type(pending)~="table" or type(since)~="table" then error("Invalid alert queue") end
+  end
 end
 
-local function record(label,active,now,detail)
+local function record(label,active,now,detail,severity)
   if states[label]~=active and (active or states[label]==true) then
-    events[#events+1]={label=label,active=active,time=now,detail=detail}
+    events[#events+1]={label=label,active=active,time=now,detail=detail,severity=severity}
+    since[label]=active and now or nil
     if #events>128 then table.remove(events,1) end
     dirty=true
   end
+  if states[label]==nil then dirty=true end
   states[label]=active
 end
 
@@ -50,8 +58,7 @@ local function historyRows()
   if #rows==1 then rows[2]={"No alert changes recorded",colors.lightGray} end
   return rows
 end
-local pending={}
-local nextMessage=0
+
 
 local function evaluate(rule,cache)
   local name=rule.peripheral
@@ -97,7 +104,7 @@ local function evaluate(rule,cache)
   return energy<rule.minimum,UI.value(energy).." / "..UI.value(rule.minimum)..unit
 end
 
-local function notify(chat,messages,now)
+local function notify(chat,messages,now,cleared)
   if type(chat)~="table" or chat.enabled~=true then return "Chat disabled" end
   if type(chat.peripheral)~="string" or type(chat.player)~="string" or not chat.player:match("^[%w_]+$") then
     return "Set Chat Box and recipient name"
@@ -106,8 +113,8 @@ local function notify(chat,messages,now)
     return "Chat Box unavailable"
   end
   if #messages==0 or now<nextMessage then return "Chat enabled" end
-  nextMessage=now+30000
-  local message, sent = "Active: ", {}
+  nextMessage,dirty=now+30000,true
+  local message, sent = cleared and "Cleared: " or "Active: ", {}
   for _,label in ipairs(messages) do
     local entry=(#sent>0 and ", " or "")..label
     if #message+#entry>200 then break end
@@ -140,6 +147,8 @@ local function collect()
     labels[rule.label]=true
   end
   local cache,rows,messages={}, {UI.heading("Factory rules")}, {}
+  local cleared={}
+  local controls=store.read(fs.combine(fs.getDir(path),"notifications.json"))
   local activeCount,validCount=0,0
   local now=os.epoch("utc")
   for _,rule in ipairs(settings.rules) do
@@ -147,20 +156,40 @@ local function collect()
     if active==true then
       activeCount=activeCount+1
       if states[rule.label]~=true then pending[rule.label]=true end
-      if pending[rule.label] then messages[#messages+1]=rule.label end
-    elseif active==false then pending[rule.label]=nil end
-    if active~=nil then validCount=validCount+1;record(rule.label,active,now,detail) end
+    elseif active==false then
+      if states[rule.label] and type(settings.chat)=="table" and settings.chat.recovery==true then pending[rule.label]="clear"
+      elseif pending[rule.label]~="clear" then pending[rule.label]=nil end
+    end
+    if active~=nil then
+      validCount=validCount+1
+      record(rule.label,active,now,detail,rule.severity or (rule.kind=="scada" and "critical" or "warning"))
+      if pending[rule.label] and controls and now>=(tonumber(controls.muteUntil) or 0) then
+        if active and controls.ack and controls.ack[rule.label]==(since[rule.label] or 0) then
+          pending[rule.label],dirty=nil,true
+        elseif active then messages[#messages+1]=rule.label
+        elseif type(settings.chat)=="table" and settings.chat.recovery==true then cleared[#cleared+1]=rule.label
+        else pending[rule.label],dirty=nil,true end
+      end
+    end
     local status=active==nil and "Unknown" or active and "ALERT" or "Clear"
     local color=active==nil and colors.orange or active and colors.red or colors.lightGray
     rows[#rows+1]=UI.row(rule.label,status..(detail and " | "..detail or ""),color)
   end
   for label in pairs(states) do
-    if not labels[label] then states[label],pending[label]=nil,nil;dirty=true end
+    if not labels[label] then states[label],pending[label],since[label]=nil,nil,nil;dirty=true end
   end
-  if type(settings.chat)~="table" or settings.chat.enabled~=true then pending={} end
-  rows[#rows+1]=UI.row("Notifications",notify(settings.chat,messages,now))
+  if type(settings.chat)~="table" or settings.chat.enabled~=true then
+    if next(pending) then pending,dirty={},true end
+  end
+  local status="Review saved notifications"
+  if controls and not journalError then
+    if now<(tonumber(controls.muteUntil) or 0) then status="Muted"
+    else status=notify(settings.chat,#messages>0 and messages or cleared,now,#messages==0) end
+  end
+  rows[#rows+1]=UI.row("Notifications",status)
   if dirty and not journalError then
-    local ok,err=pcall(store.write,journalPath,{states=states,events=events})
+    local ok,err=pcall(store.write,journalPath,{states=states,events=events,pending=pending,
+      since=since,nextMessage=nextMessage})
     if ok then dirty=false else rows[#rows+1]={tostring(err),colors.orange} end
   end
   if journalError then rows[#rows+1]={journalError,colors.orange} end
