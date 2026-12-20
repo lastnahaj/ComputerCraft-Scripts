@@ -4,7 +4,15 @@
 
 # IGS Control Suite for ComputerCraft
 
-**Factory Intelligence · v0.7.0**
+**Connected Factory · v0.8.0 development preview**
+
+[Player handbook for all 50 apps](docs/handbook.md) · [Oritech power and black hole tracking](docs/handbook.md#app-oritech) · [Network setup](docs/handbook.md#app-network)
+
+The code on main is under verification. The latest tested release is [v0.7.0](https://github.com/lastnahaj/ComputerCraft-Scripts/releases/tag/v0.7.0). The installation instructions below use that release. The development version adds 13 apps, including Oritech Observatory, Pocket Companion, Backup Manager and Security Center. A complete install needs 469,221 bytes of staging space.
+
+For development testing only, use [the pinned online installer](install.lua) or [the compact upgrade from an unmodified complete v0.7.0 installation](tools/igs-upgrade-v0.7.0-v0.8.0.lua). Stop workers first and keep your data. The compact upgrade supports rollback. The final ten-run release verification is pending.
+
+## Stable release · v0.7.0
 
 Track a colony, plan a build and see how fast your factory is using coolant. Launch **37 apps** from one CC: Tweaked computer or put the readings you care about on a wall of touchscreens.
 

@@ -29,7 +29,7 @@ local function copy(data)
 end
 colors={orange=2,lightGray=256,cyan=512}
 os.epoch=function(mode) assert(mode=="utc");return now end
-fs={getDir=function(s)return s:match("^(.*)/") end,combine=function(a,b)return a.."/"..b end}
+fs={exists=function()return false end,getDir=function(s)return s:match("^(.*)/") end,combine=function(a,b)return a.."/"..b end}
 shell={getRunningProgram=function()return "atm10/history.lua" end}
 peripheral={
   getNames=function()error("History must not probe the network") end,

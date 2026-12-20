@@ -2,6 +2,8 @@
 
 import argparse
 import hashlib
+from difflib import SequenceMatcher
+from itertools import accumulate
 import heapq
 from collections import Counter
 from collections import defaultdict, deque
@@ -126,22 +128,68 @@ def template(files, online):
             + read("download.lua" if online else "unpack.lua") + read("offline.lua"))
 
 
-def build(source, expected):
+def select_profile(files, name):
+    # Keep the distribution rules in one place, in the runtime's literal Lua tables.
+    source = files["lib/profiles.lua"].decode("ascii")
+    common = source.split("local common={",1)[1].split("}",1)[0]
+    paths = set(re.findall(r'\["([^"]+)"\]=true', common))
+    groups = source.split("local groups={",1)[1].split("local catalog=",1)[0]
+    values = dict(re.findall(r'\b(\w+)=\{([^}]*)\}', groups))
+    if name not in values:
+        raise ValueError("Unknown profile")
+    paths.update(re.findall(r'"([^"]+)"', values[name]))
+    if not paths.issubset(files):
+        raise ValueError("Profile requires missing files")
+    return {n: b for n,b in files.items()
+            if n in paths or n.startswith("lib/") or not n.endswith(".lua")}
+
+
+def delta(files, old):
+    """Copy equal lines only from a verified local v0.7.0 file, then verify each reconstructed file."""
+    streams, programs = {}, {}
+    for path, data in sorted(files.items()):
+        if path not in old:
+            streams[path] = data
+            continue
+        before, after = old[path].splitlines(True), data.splitlines(True)
+        offsets = list(accumulate(map(len, before), initial=0))
+        body, commands = bytearray(), [checksum(path, old[path])]
+        for tag, i, j, k, end in SequenceMatcher(None, before, after, autojunk=False).get_opcodes():
+            if tag == 'equal':
+                commands.extend([offsets[i]+1, offsets[j]])
+            elif k != end:
+                raw = b''.join(after[k:end])
+                commands.append(-len(raw))
+                body.extend(raw)
+        programs[path] = '{' + ','.join(map(str, commands)) + '}'
+        streams[path] = bytes(body)
+    return streams, programs
+
+
+def package(files, header, profile=None, old=None):
+    if profile:
+        files = select_profile(files, profile)
+        header += f'local bundle="{profile}"\n'
+    entries = []
+    streams, programs = delta(files, old) if old else (files, {})
+    required = space(files)
+    tree, payloads = encode(streams)
+    for name, data in sorted(files.items()):
+        packed = '"' + payloads[name] + '"'
+        commands = ', ' + programs[name] if name in programs else ''
+        entries.append(f'  {{"{name}", {checksum(name,data)}, {packed}, {len(streams[name])}{commands}}},')
+    payload = (f"local tree = {{{tree}}}\nlocal required = {required}\nlocal files = {{\n" + "\n".join(entries)
+               + f'\n}}\nassert(#files == {len(files)}, "Incomplete installer")\n')
+    return (header + payload + template(files, False)).encode("ascii")
+
+
+def build(source, expected, profile=None):
     digest = hashlib.sha256(source).hexdigest()
     if digest != expected.lower():
         raise ValueError(f"Release ZIP SHA-256 mismatch: {digest}")
     with zipfile.ZipFile(io.BytesIO(source)) as archive:
         files = read_payload(archive)
-    entries = []
-    required = space(files)
-    tree, payloads = encode(files)
-    for name, data in sorted(files.items()):
-        packed = '"' + payloads[name] + '"'
-        entries.append(f'  {{"{name}", {checksum(name,data)}, {packed}, {len(data)}}},')
-    header = f"-- IGS Control Suite | Source ZIP SHA-256 {digest}\n"
-    payload = (f"local tree = {{{tree}}}\nlocal required = {required}\nlocal files = {{\n" + "\n".join(entries)
-               + f'\n}}\nassert(#files == {len(files)}, "Incomplete installer")\n')
-    return (header + payload + template(files, False)).encode("ascii")
+    return package(files, f"-- IGS Control Suite | Source ZIP SHA-256 {digest}\n", profile)
 
 
 if __name__ == "__main__":
@@ -149,8 +197,9 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("sha256", help="Expected SHA-256 of the original ZIP")
     parser.add_argument("output", type=Path)
+    parser.add_argument("--profile", help="Build a smaller single-profile installer")
     args = parser.parse_args()
-    installer = build(args.archive.read_bytes(), args.sha256)
+    installer = build(args.archive.read_bytes(), args.sha256, args.profile)
     with args.output.open("xb") as output:
         output.write(installer)
     print(f"{args.output.name}  {len(installer)} bytes  SHA-256 {hashlib.sha256(installer).hexdigest()}")

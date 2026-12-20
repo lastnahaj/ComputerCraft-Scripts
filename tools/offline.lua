@@ -1,5 +1,12 @@
 -- The builder prepends the space requirement and an ordered list of payload files.
-local target = "/igs-control"
+local action,name,extra=...
+local drive="/"
+if action and action:match("^disk%d*$") then
+  drive="/"..action.."/"
+  assert(fs.isDir(drive) and fs.getDrive(drive)~="hdd" and not fs.isReadOnly(drive),"Use a mounted writable disk")
+  action,name=name,extra
+end
+local target = drive.."igs-control"
 local stage = target .. (online and ".stage" or ".offline-stage")
 local backup = target .. ".backup"
 local displaced = target .. ".rollback"
@@ -57,8 +64,9 @@ end
 
 local profile
 local function selectProfile(name)
-  profile=name or "complete"
-  assert(profile=="complete" or profiles.groups[profile],"Use minimal, monitoring, automation, colony, media or complete")
+  profile=name or bundle or "complete"
+  assert(not bundle or profile==bundle,"This file only contains "..tostring(bundle))
+  assert(profile=="complete" or profiles.groups[profile] or profiles.custom(profile),"Check profile name")
   if profile=="complete" then return end
   local selected={}
   required=required+500
@@ -69,20 +77,43 @@ local function selectProfile(name)
   files=selected
 end
 
+local function materialize(file)
+  local body=readEntry(file)
+  local plan=file[5]
+  if not plan then return body end
+  local f=assert(fs.open(fs.combine(target,file[1]),"rb"),"Need a complete v0.7.0 installation")
+  local original=f.readAll() or ""
+  f.close()
+  assert(checksum(file[1],original)==plan[1],"Different base file: "..file[1])
+  local i,offset,parts=2,1,{}
+  while i<=#plan do
+    local n=plan[i]
+    if n<0 then
+      parts[#parts+1]=body:sub(offset,offset-n-1)
+      offset=offset-n
+      i=i+1
+    else
+      parts[#parts+1]=original:sub(n,plan[i+1])
+      i=i+2
+    end
+  end
+  return table.concat(parts)
+end
+
 local function install()
   if not fs.exists(target) and fs.exists(backup) then
     error("Previous installation found. Run this installer with rollback first.", 0)
   end
   requireUnused(backup)
   requireUnused(stage)
-  local free = fs.getFreeSpace("/")
+  local free = fs.getFreeSpace(drive)
   if type(free) == "number" and free < required then
     error(("Need %d free bytes for staging. Available: %d."):format(required, free), 0)
   end
   if online then assert(http and http.get,"HTTP disabled. Use the offline installer.") end
   fs.makeDir(stage)
   for i, file in ipairs(files) do
-    stageFile(file[1],file[2],readEntry(file))
+    stageFile(file[1],file[2],materialize(file))
     if sleep and i%8==0 then sleep(0) end
     if i % 10 == 0 then print(("Verified %d/%d files"):format(i, #files)) end
   end
@@ -91,10 +122,47 @@ local function install()
   end
   requireUnused(backup)
   switch(stage, backup)
-  print("Installed. Run igs-control/launcher.lua")
+  print("Installed. Run "..target.."/launcher.lua")
 end
 
-local action,name = ...
+local function installed()
+  local path=target.."/.profile"
+  if not fs.exists(path) then return "complete" end
+  local f=assert(fs.open(path,"r"));local value=f.readAll();f.close()
+  return value
+end
+local function report()
+  print(profile.." needs "..required.." bytes. Free: "..tostring(fs.getFreeSpace(drive)))
+  if fs.isDir(target) then
+    print("Current profile: "..installed())
+    print("Previous programs move to "..backup)
+    print("Data stays in /igs-control-data")
+    print("Keep History blocks with their index.")
+  end
+end
+local function wizard()
+  print("IGS Connected Factory / v0.8.0")
+  print("Enter for default, or a profile:")
+  if bundle then print(bundle)
+  else
+    print("complete minimal monitoring automation")
+    print("media colony connected pocket custom")
+  end
+  local choice=read()
+  if choice=="custom" then
+    local ids={}
+    for id in pairs(profiles.catalog) do ids[#ids+1]=id end
+    table.sort(ids)
+    textutils.pagedPrint(table.concat(ids," "))
+    print("App IDs separated by commas")
+    choice="custom:"..read():gsub(" ","")
+  end
+  selectProfile(choice~="" and choice or nil)
+  report()
+  print("Review workers before restart.")
+  print("Type INSTALL to proceed")
+  if read()=="INSTALL" then install() end
+end
 checkIdle()
 assert(not fs.exists(target) or fs.isDir(target), "Invalid program folder: " .. target)
 if action == "rollback" then
@@ -102,9 +170,15 @@ if action == "rollback" then
   assert(fs.isDir(backup), "Missing backup: " .. backup)
   switch(backup, displaced)
   print("Restored previous installation.")
+elseif action=="wizard" then wizard()
+elseif action=="repair" then
+  assert(fs.isDir(target),"No existing install")
+  selectProfile(installed())
+  report()
+  install()
 elseif action=="space" then
   selectProfile(name)
-  print(profile.." requires "..required.." free bytes. Free: "..tostring(fs.getFreeSpace("/")))
+  report()
 else
   selectProfile(action)
   install()

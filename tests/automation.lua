@@ -31,7 +31,7 @@ function UI.first(name,methods)
 end
 function UI.methods(name) return devices[name] or {} end
 
-fs = {getDir=function(path) return path:match("^(.*)/[^/]+$") end,combine=function(a,b) return a.."/"..b end}
+fs = {exists=function()return false end,getDir=function(path) return path:match("^(.*)/[^/]+$") end,combine=function(a,b) return a.."/"..b end}
 peripheral = {
   isPresent=function(name) return present[name]==true end,
   hasType=function(name,kind) return present[name]==true and types[name]==kind end,
@@ -356,7 +356,7 @@ parallel={waitForAny=function(listen,display)
   display()
   local rows=collect()
   assert(hasRow(rows,"Link","Online") and hasRow(rows,"Job","Mining"))
-  assert(#rows==6,"Reports from unlisted turtles must be ignored")
+  assert(#rows==7 and rows[7][1]:find("#12",1,true),"Reports from unlisted turtles must be ignored")
   now=now+36000
   assert(hasRow(collect(),"Link","Offline"))
 end}

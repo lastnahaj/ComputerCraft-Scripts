@@ -76,7 +76,7 @@ for _,path in ipairs({"stockpile/restock.lua","fluids.lua","alerts.lua","create-
   "coverage.lua","worksite.lua","media.lua","intelligence.lua","lib/profiles.lua","lib/dispatch.lua","lib/reactor.lua","factory.example.json"}) do
   assert(entries[root.."/"..path],"Missing installed file: "..path)
 end
-assert(not entries[stage] and not entries[backup] and downloads==68,"Expected exactly 68 pinned runtime files")
+assert(not entries[stage] and not entries[backup] and downloads==77,"Expected exactly 77 pinned runtime files")
 run(true)
 assert(entries[root.."/launcher.lua"]~="previous launcher")
 assert(entries[backup.."/launcher.lua"]=="previous launcher")

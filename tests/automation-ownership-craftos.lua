@@ -16,7 +16,7 @@ local function test()
     downloads=downloads+1
     return {readAll=function()return data end,close=function()end,getResponseCode=function()return 200 end}
   end
-  assert(shell.run("/igs-src/install.lua") and downloads==68)
+  assert(shell.run("/igs-src/install.lua") and downloads==77)
   assert(fs.exists("/igs-control/lib/write-guard.lua"))
   fs.makeDir("/igs-control-data")
   write("/igs-control-data/launcher.json",'{"version":1,"favorites":{"restock":true}}')

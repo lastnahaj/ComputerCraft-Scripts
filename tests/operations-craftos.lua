@@ -84,7 +84,7 @@ local function test()
   frames={}
   click(7);click(2)
   run(ops)
-  assert(table.concat(frames):find("67 checked  /  0 issues",1,true),"Installed file checks")
+  assert(table.concat(frames):find("76 checked  /  0 issues",1,true),"Installed file checks")
   assert(not os._igsServices and not next(os._igsAutomationOwners or {}))
   term.redirect(original)
 end

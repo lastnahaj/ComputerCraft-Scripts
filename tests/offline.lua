@@ -78,7 +78,7 @@ local function verify()
   run(false,"unknown")
   run(true,"space","minimal")
   assert(not fs.exists(target) and not fs.exists(stage))
-  for _,profile in ipairs({"minimal","monitoring","automation","colony","media"}) do
+  for _,profile in ipairs({"minimal","monitoring","automation","colony","media","pocket","connected","custom:machines,forecast,fleet,energy"}) do
     run(true,profile)
     local profiles=dofile(target.."/lib/profiles.lua")
     local function compare(dir)
@@ -94,7 +94,7 @@ local function verify()
     compare("")
     local registry=dofile(target.."/lib/registry.lua")
     registry.installed(target)
-    assert(#registry.apps>=3 and #registry.apps<37)
+    assert(#registry.apps>=3 and #registry.apps<50)
     for _,app in ipairs(registry.apps) do assert(fs.exists(fs.combine(target,app.path))) end
     os.queueEvent("key",keys.q)
     assert(shell.run(target.."/launcher.lua"))
@@ -125,6 +125,13 @@ local function verify()
   assert(not fs.exists(stage) and not fs.exists(backup))
   assert(readFile(target .. marker) == "old version")
 
+  -- A complete upgrade needs two trees. Check refusal before running the
+  -- identical verified installer from the read-only drive to free space.
+  run(false)
+  assert(not fs.exists(stage) and readFile(target..marker)=="old version")
+  assert(readFile(filename)==readFile(source))
+  fs.delete(filename)
+  filename="/"..source
   local open = fs.open
   local corrupted = false
   fs.open = function(path, mode)

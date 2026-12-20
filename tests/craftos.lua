@@ -76,7 +76,7 @@ local function smoke()
     end
   end
   if mode~="download" then
-    for _,profile in ipairs({"minimal","monitoring","automation","colony","media"}) do
+    for _,profile in ipairs({"minimal","monitoring","automation","colony","media","pocket","connected","custom:machines,forecast,fleet,energy"}) do
       installer(profile)
       assert(read("/igs-control/.profile")==profile)
       local registry=dofile("/igs-control/lib/registry.lua")

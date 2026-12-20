@@ -140,25 +140,29 @@ assert(displayText:find("Energy",1,true))
 assert(displayText:find("Connect a matching energy peripheral",1,true))
 run({{"key",keys.right},{"key",keys.enter},{"key",keys.q}})
 assert(#launches==1 and launches[1][1]=="atm10/diagnostics.lua")
--- All worksite views share one script. Verify dispatch on both screen types.
+-- Exercise the complete registry on the terminal and an attached monitor.
+read=function()return "" end
+write=function()end
 local apps=dofile("atm10/lib/registry.lua").apps
-peripheral.getNames=function() return {"display","test"} end
-peripheral.getMethods=function() return {"getState","isRunning","getToMine","getTransferRate","getBlockState"} end
+assert(#apps==50)
+peripheral.getNames=function() return {"display","test","sensor","energy","miner"} end
+peripheral.getType=function(name)
+    if name=="test" then return "me_bridge","colony_integrator","powah","mekanism" end
+    return ({display="monitor",sensor="block_reader",energy="energy_detector",miner="digitalMiner"})[name]
+end
+peripheral.getMethods=function()return {"getState","isRunning","getToMine","getTransferRate","getBlockState","getCraftableItems","getCitizenCount","getChemicals","pushItems","chunkAnalyze","getDimension","getItems","getNumberOfControlRods","getFuelAmount","getReactorInfo","getRequests","list","getStationName","isTrainPresent"} end
 for i,app in ipairs(apps) do
-  if app.mode=="worksite" or app.id=="coverage" then
-    -- Each view has a distinct peripheral type on a real network.
-    local kind=({miner="digitalMiner",flow="fluid_detector",sensors="block_reader"})[app.id]
-    peripheral.getType=function(name) return name=="display" and "monitor" or kind end
-    for _,attached in ipairs({true,false}) do
-      local events={}
-      for j=2,i do events[#events+1]={"key",keys.right} end
-      events[#events+1]={"key",keys.enter}
-      events[#events+1]={"key",keys.q}
-      run(events,attached and "display" or nil)
-      assert(#launches==1 and launches[1][1]=="atm10/"..app.path)
-      if app.mode=="worksite" then
-        assert(launches[1][2]==(attached and "display" or "") and launches[1][3]==app.id)
-      end
+  for _,attached in ipairs({true,false}) do
+    local events={}
+    for j=2,i do events[#events+1]={"key",keys.right} end
+    events[#events+1]={"key",keys.enter}
+    if app.mode=="storage" or app.mode=="stock" or app.mode=="restock" or app.mode=="inventory" then events[#events+1]={"key",keys.enter} end
+    events[#events+1]={"key",keys.q}
+    local ok,err=pcall(run,events,attached and "display" or nil)
+    assert(ok,app.id.." "..tostring(err))
+    assert(#launches==1 and launches[1][1]=="atm10/"..app.path,app.id.." "..displayText:sub(-120))
+    if app.mode=="worksite" or app.mode=="intelligence" or app.mode=="connected" then
+      assert(launches[1][2]==(attached and "display" or "") and launches[1][3]==app.id)
     end
   end
 end
