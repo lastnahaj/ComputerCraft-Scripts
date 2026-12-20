@@ -231,7 +231,7 @@ local function draw(full)
     local s=active
     local mode=s.ready and (s.video and (s.audioOff and "SILENT MOVIE" or "MOVIE") or "AUDIO") or "OPENING"
     local queueTag=runIndex and (" Q%d/%d"):format(runIndex,#queue) or ""
-    UI.band(screen,2,mode..queueTag.." | "..s.track.title,colors.cyan,colors.gray)
+    UI.band(screen,2,mode..queueTag.." | "..s.track.title..(s.started and ("  %ds"):format(math.max(0,now()-s.started)) or ""),colors.cyan,colors.gray)
     if s.videoData then frame(s.videoData,s)
     elseif h>5 then
       UI.band(screen,3,("Volume %d%% | %d speaker(s)"):format(math.floor(volume*100),#speakers),colors.lightGray)
@@ -515,6 +515,23 @@ local function playlists()
         end)
       end
     end
+    row("Import titles",function()
+      local requested=assert(store.read("/igs-control-data/playlist-import.json"))
+      assert(#requested>0 and #requested<=queueLimit,"Import 1 to 16 titles")
+      local imported,used={},{}
+      for _,title in ipairs(requested) do
+        local id
+        for _,t in ipairs(tracks) do if t.title==title then assert(not id,"Ambiguous title");id=t.id end end
+        assert(id and not used[id],"Missing or repeated title")
+        used[id]=true;imported[#imported+1]=id
+      end
+      menu.confirm("Replace queue",function() queue,queueSelection=imported,1;menu.done=true end)
+    end)
+    for _,speaker in ipairs({table.unpack(speakers)}) do
+      row("Mute "..speaker.." this session",function()
+        for i,n in ipairs(speakers) do if n==speaker then table.remove(speakers,i);break end end
+      end)
+    end
   end)
   while not menu.done do
     menu.draw()
@@ -555,7 +572,9 @@ local function event(e,a,b,c)
       local current=active
       active.timer=nil
       advance()
-      if active==current and current.video then draw(false) end
+      if active==current and (current.video or now()-(current.lastDraw or 0)>=1) then
+        current.lastDraw=now();draw(false)
+      end
       return
     end
   end

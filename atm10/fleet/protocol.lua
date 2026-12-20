@@ -13,7 +13,7 @@ function M.decode(message)
       or (message.fuel~="unlimited" and not M.whole(message.fuel,1000000000)) then return nil end
   local job=M.text(message.job,48)
   local progress=M.whole(message.progress,100) and message.progress or nil
-  return {location=M.text(message.location,48),slots=message.slots,fuel=message.fuel,job=job,progress=progress}
+  return {items=M.whole(message.items,1000000) and message.items or nil,location=M.text(message.location,48),slots=message.slots,fuel=message.fuel,job=job,progress=progress}
 end
 
 function M.open(name)

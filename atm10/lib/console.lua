@@ -67,6 +67,7 @@ return function(UI,screen,monitor)
       row("Cancel",M.back)
     end)
     top().numeric=numeric
+    top().min,top().max=min,max
     top().input=function(value)
       if value==false then buffer=buffer:sub(1,-2)
       elseif value then buffer=(buffer..value:gsub("[^ -~]","")):sub(1,128) end
@@ -84,7 +85,9 @@ return function(UI,screen,monitor)
     if #rows==0 then rows[1]={"No entries"} end
     local width=w>=62 and 16 or 0
     local pad=view.numeric and w>=22 and h>=8
-    local height=h-3-(pad and 2 or 0)
+    local kb=view.keyboard and h>=9 and not view.numeric
+    local height=h-3-(pad and 2 or kb and 5 or 0)
+    if kb then UI.keyboard(screen,hits,h-5,view.shift) end
     if pad then
       for i=0,9 do
         local size=math.floor(w/5)
@@ -98,6 +101,11 @@ return function(UI,screen,monitor)
     local hint=M.message or (view.input and "> "..view.input():sub(-w+10).."_") or "Select  /  Back"
     UI.band(screen,2," "..hint,M.message and colors.orange or colors.cyan,colors.blue)
     if not M.message then UI.put(screen,w-#position+1,2,position,colors.lightGray,colors.blue) end
+    if not view.input and os._igsAlarm and w>=25 then UI.put(screen,w-5,1,"ALARM",colors.white,colors.red) end
+    if view.input and not view.numeric and h>=9 then UI.button(screen,hits,w-4,1,5,"ABC","keyboard",kb) end
+    if view.numeric and view.min and view.max and view.max>view.min then
+      UI.button(screen,hits,1,1,w,"Tap to set "..view.min.." - "..view.max,"slider")
+    end
     if width>0 then
       for i,entry in ipairs(stack) do
         if i<=height then UI.button(screen,hits,1,i+2,width-1,entry.title,"level"..i,i==#stack) end
@@ -129,7 +137,15 @@ return function(UI,screen,monitor)
     elseif event=="mouse_scroll" and not monitor then action=a>0 and "down" or "up"
     else return false end
     M.message=nil
-    if type(action)=="string" and action:match("^digit") then view.input(action:sub(-1))
+    if action=="keyboard" then view.keyboard=not view.keyboard
+    elseif action=="shift" then view.shift=not view.shift
+    elseif action=="del" then view.input(false)
+    elseif action=="slider" then
+      local n=math.floor(view.min+(x-1)*(view.max-view.min)/(screen.getSize()-1)+0.5)
+      for i=1,#view.input() do view.input(false) end
+      view.input(tostring(n))
+    elseif type(action)=="table" then view.input(action.char)
+    elseif type(action)=="string" and action:match("^digit") then view.input(action:sub(-1))
     elseif type(action)=="string" and action:match("^level") then
       while #stack>tonumber(action:sub(6)) do M.back() end
     elseif action=="back" then M.back()

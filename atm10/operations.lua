@@ -5,6 +5,7 @@ local root=fs.getDir(shell.getRunningProgram())
 local function lib(name) return dofile(fs.combine(root,"lib/"..name..".lua")) end
 local UI,registry,store,board=lib("panel"),lib("registry"),lib("state"),lib("dashboard")
 registry.installed(root)
+store.forecast=lib("plant").forecast
 local screen=UI.open(monitor)
 local C=lib("console")(UI,screen,monitor)
 local data="/igs-control-data/"
@@ -154,6 +155,24 @@ local function layout(name)
         profile=saved;commit()
       end)
     end)
+    row("Apply preset",function()
+      C.pick("Preset",sorted(board.presets),function(label)
+        profile.widgets={table.unpack(board.presets[label])};commit()
+      end)
+    end)
+    for _,key in ipairs({"accent","background"}) do
+      row("Choose "..key,function()
+        C.pick(key,key=="background" and {"gray","black","blue","brown"} or {"cyan","white","lime","yellow","orange"},function(color)
+          profile[key]=colors[color];commit()
+        end)
+      end)
+    end
+    for _,kind in ipairs(board.additions) do
+      if not visible[kind] then row("+ "..kind,function()
+        assert(#profile.widgets<32,"32 widgets maximum")
+        table.insert(profile.widgets,kind);commit()
+      end) end
+    end
   end)
 end
 local function displays()
@@ -276,6 +295,30 @@ local function settings()
     row("Home  /  "..(options.home or "Launcher"),function()
       C.pick("Home",{"Launcher","Dashboard","Operations"},function(home) options.home=home;save() end)
     end)
+    row("App groups",function()
+      options.groups=options.groups or {}
+      C.push("Groups",function(line)
+        line("New group",function()
+          C.edit("Group name","",function(label)
+            assert(label~="" and #label<=20 and not options.groups[label] and #sorted(options.groups)<8,"Choose a short new group")
+            options.groups[label]={};save()
+          end)
+        end)
+        for _,label in ipairs(sorted(options.groups)) do
+          line(label,function()
+            local group=options.groups[label]
+            C.push(label,function(item)
+              for _,app in ipairs(registry.apps) do
+                item((group[app.id] and "* " or "  ")..app.name,function()
+                  group[app.id]=not group[app.id];save()
+                end)
+              end
+              item("Remove group",function() C.confirm("Delete group",function() options.groups[label]=nil;save();C.back() end) end)
+            end)
+          end)
+        end
+      end)
+    end)
     row("Kiosk refresh  "..(options.interval or 10).."s",function()
       C.edit("Refresh seconds",options.interval or 10,function(n) options.interval=n;save() end,5,300)
     end)
@@ -302,6 +345,13 @@ C.push("Operations",function(row)
   row("Notifications",notifications)
   row("Settings",settings)
   row("Updates and recovery",maintenance)
+  row("Find setting or device",function()
+    local targets={["Displays"]=displays,["Themes and launcher"]=settings,["Notifications"]=notifications,
+      ["Maintenance"]=maintenance,["Rooms"]=devices}
+    for _,t in ipairs(ctx.templates) do targets["Module "..t[1]]=modules end
+    for _,d in ipairs(registry.scan()) do targets["Device "..d.name]=devices end
+    C.search("Search",sorted(targets),function(k) targets[k]() end)
+  end)
 end)
 if mode=="wizard" then wizard() elseif mode=="kiosk" or mode=="wall" then start() end
 
@@ -339,6 +389,26 @@ local function run()
         action=UI.hit(out.hits,x,y)
       end
       if action=="back" then stop();redraw=true
+      elseif type(action)=="table" then
+        local target=board.links[action.kind]
+        local function open()
+          if target=="alerts" or target=="history" then
+            -- A tap must never start a service or send chat.
+            target="command"
+          end
+          shell.execute(fs.combine(root,"launcher.lua"),name=="Terminal" and "" or name,target)
+          read=nil
+        end
+        if action.open then open()
+        else
+          stop()
+          C.push(action.kind,function(line)
+            line(action.value);line(action.note)
+            line("Open app",function() C.back();open();start() end)
+            line("Return to wall",function() C.back();start() end)
+          end)
+        end
+        redraw=true
       elseif action then out.page=out.page+action;redraw=true end
     else
       local ok,result=pcall(C.event,event,a,x,y)

@@ -34,6 +34,34 @@ local function pending(counts)
   end
 end
 
+local ordersPath="/igs-control-data/orders.json"
+local plant=dofile(fs.combine(root,"lib/plant.lua"))
+local function includeOrders(settings)
+  settings.orders={}
+  local now=os.epoch("utc")
+  if settings.acceptOrders then
+    for _,o in ipairs(assert(store.read(ordersPath))) do
+      if o.bridge==bridge and o.remaining>0 and (not o.expires or o.expires>now) then
+        settings.orders[o.item]=o
+        settings.targets[o.item]={minimum=o.target,maximum=o.target,priority=1e9}
+      end
+    end
+  end
+  local history
+  for item,rule in pairs(settings.targets) do
+    if type(rule)=="table" and rule.channel and rule.channel~="" and config.amount(rule.coverMinutes) then
+      history=history or assert(store.history())
+      local entry=history[rule.channel]
+      if entry and entry.signature=="item|"..bridge.."|"..item then
+        local rate=plant.forecast(entry,now)
+        if rate and rate<0 then
+          local min=math.min(rule.maximum,math.max(rule.minimum,math.ceil(-rate*rule.coverMinutes)))
+          settings.targets[item]={minimum=min,maximum=rule.maximum,cooldown=rule.cooldown,priority=rule.priority}
+        end
+      end
+    end
+  end
+end
 local cooldowns={}
 local function targets(settings)
   if type(settings.targets)~="table" then return nil,"Add an item-to-quantity targets object" end
@@ -91,6 +119,8 @@ local function manage(ids,settings,counts,now)
   local crafting=methods.isCrafting and "isCrafting" or methods.isItemCrafting and "isItemCrafting"
   if not methods.craftItem or not craftable or not crafting then return "Bridge cannot verify crafting status" end
   if now<nextAttempt then return "Waiting for the next request window" end
+  local connected=assert(store.read("/igs-control-data/connected.json"))
+  if not plant.window(connected.window,now) then return "Outside UTC window" end
   local running={}
   if methods.getCraftingTasks then
     local active=UI.call(bridge,"getCraftingTasks")
@@ -114,10 +144,27 @@ local function manage(ids,settings,counts,now)
       if busy==false and known==true then
         os._igsStock=nil
         filter.count=math.min(deficit,settings.batch or 64)
+        guard.check(writer)
+        local order=settings.orders and settings.orders[id]
+        if order then
+          local queue=assert(store.read(ordersPath))
+          local found=false
+          for _,o in ipairs(queue) do
+            if o.bridge==bridge and o.item==id and o.target==order.target and o.remaining==order.remaining then
+              if o.expires and o.expires<=os.epoch("utc") then return "Order expired" end
+              filter.count=math.min(filter.count,o.remaining)
+              o.remaining=o.remaining-filter.count
+              found=true
+            end
+          end
+          if not found then return "Queue changed" end
+          store.write(ordersPath,queue)
+        end
         nextAttempt=now+60000
         cooldowns[id]=now+1000*math.max(60,policy.cooldown or 60)
         position=index%#ids+1
         store.write(ledger,{bridge=bridge,id=id,before=counts[id] or 0,count=filter.count,time=now})
+        guard.check(writer)
         local result,err=UI.call(bridge,"craftItem",filter)
         guard.interrupted(writer,err)
         if result==false then store.write(ledger,{}) end
@@ -141,7 +188,8 @@ local function collect()
   if type(settings.targets)=="table" then
     local copy={}
     for k,v in pairs(settings.targets) do copy[k]=v end
-    settings={enabled=settings.enabled,batch=settings.batch,targets=copy}
+    settings={enabled=settings.enabled,acceptOrders=settings.acceptOrders==true,batch=settings.batch,targets=copy}
+    includeOrders(settings)
   end
   if settings.targets==nil and settings.enabled==nil then settings={targets=settings} end
   local ids,problem=targets(settings)

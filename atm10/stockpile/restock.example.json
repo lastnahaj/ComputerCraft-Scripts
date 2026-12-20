@@ -1,5 +1,6 @@
 {
   "enabled": false,
+  "acceptOrders": false,
   "batch": 64,
   "targets": {
     "minecraft:glass": 512,

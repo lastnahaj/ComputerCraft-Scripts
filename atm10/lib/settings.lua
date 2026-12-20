@@ -23,10 +23,19 @@ return function(ctx)
     if id=="restock" and not draft.targets and draft.enabled==nil then
       draft={enabled=false,batch=64,targets=draft}
     end
+    if id=="restock" and draft.acceptOrders==nil then draft.acceptOrders=false end
     if id=="history" and draft.retain==nil then draft.retain=120 end
     if id=="scada" then
-      for key,spec in pairs(draft) do spec.label=spec.label or key;spec.order=spec.order or 1 end
+      for key,spec in pairs(draft) do spec.label=spec.label or key;spec.order=spec.order or 1;spec.group=spec.group or "" end
     end
+    if id=="connected" or id=="services" or id=="network" then
+      local defaults=assert(ctx.config.read(fs.combine(ctx.root,entry[2])))
+      for key,value in pairs(defaults) do if draft[key]==nil then draft[key]=value end end
+      if id=="services" then
+        for key,value in pairs(defaults.services) do if not draft.services[key] then draft.services[key]=value end end
+      end
+    end
+    if id=="colony" then draft.priorityTarget=draft.priorityTarget or "" end
     if id=="alerts" then
       for _,rule in ipairs(draft.rules or {}) do
         rule.delay=rule.delay or 0
@@ -70,6 +79,9 @@ return function(ctx)
             assert(v.minimum<=v.maximum and v.cooldown>=60,"Check thresholds and cooldown (60s minimum)")
           end
         end
+      end
+      if id=="network" or id=="connected" then
+        assert(not os._igsServices and not next(os._igsAutomationOwners or {}),"Stop workers and writers")
       end
       if id=="factory" then
         local names={}
@@ -130,7 +142,7 @@ return function(ctx)
             row(label.."  /  "..(value.label or value.id or "Open"),function() fields(label,value) end)
           elseif kind=="boolean" then
             row(label.."  "..(value and "ON" or "OFF"),function()
-              if key=="enabled" and not value then
+              if (key=="enabled" or key=="acceptOrders" or key=="autoScan") and not value then
                 C.confirm("Enable "..title,function() object[key]=true end)
               else object[key]=not value end
             end)
@@ -138,8 +150,16 @@ return function(ctx)
             row(label.."  "..tostring(value),function()
               local function set(new) object[key]=new end
               if key=="kind" and id=="history" then
-                C.pick(label,{"energy","transfer","item","chemical-stock","chemical-flow","fluid-flow"},function(v)
-                  set(v);if v=="item" or v=="chemical-stock" then object.item=object.item or "" else object.item=nil end
+                C.pick(label,{"energy","transfer","item","fluid-stock","chemical-stock","chemical-flow","fluid-flow"},function(v)
+                  set(v);if v=="item" or v=="chemical-stock" or v=="fluid-stock" then object.item=object.item or "" else object.item=nil end
+                end)
+              elseif key=="kind" and id=="alerts" then
+                C.pick(label,{"stock","fluid","chemical","power","disconnect","scada"},function(v)
+                  set(v);object.item=nil;object.slot=nil;object.side=nil
+                  if v=="stock" or v=="chemical" then object.item="minecraft:glass" end
+                  if v=="fluid" then object.slot=1 end
+                  if v=="scada" then object.side="front" end
+                  object.minimum=object.minimum or 1
                 end)
               elseif choices[key] then C.pick(label,choices[key],set)
               elseif links[key] and kind=="string" then
@@ -174,6 +194,8 @@ return function(ctx)
             C.search("Target",ctx.sorted(object),function(item)
               local v=object[item]
               if type(v)=="number" then object[item]={minimum=v,maximum=v,priority=0,cooldown=60} end
+              object[item].channel=object[item].channel or ""
+              object[item].coverMinutes=object[item].coverMinutes or 10
               fields(item,object[item])
             end)
           end)

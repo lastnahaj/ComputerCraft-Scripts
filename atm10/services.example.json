@@ -1,7 +1,10 @@
 {
   "enabled": false,
   "monitor": "",
+  "retrySeconds": 30,
   "services": {
+    "network": {"enabled": false},
+    "operations": {"enabled": false},
     "alerts": {"enabled": false},
     "history": {"enabled": false},
     "restock": {"enabled": false, "bridge": "me_bridge_0"},

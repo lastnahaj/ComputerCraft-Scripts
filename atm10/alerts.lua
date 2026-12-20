@@ -78,8 +78,18 @@ local function evaluate(rule,cache)
     return nil,"Signal unavailable"
   end
 
-  if rule.kind~="stock" and rule.kind~="power" and rule.kind~="fluid" then return nil,"Unknown rule type" end
+  if rule.kind~="chemical" and rule.kind~="stock" and rule.kind~="power" and rule.kind~="fluid" then return nil,"Unknown rule type" end
   if not config.amount(rule.minimum) or rule.minimum<1 then return nil,"Set a positive minimum" end
+  if rule.kind=="chemical" then
+    local list=UI.call(name,"getChemicals",{})
+    if not config.item(rule.item) or type(list)~="table" then return nil,"Chemical sample unavailable" end
+    local total=0
+    for _,v in pairs(list) do
+      if type(v)~="table" or not config.amount(v.amount) then return nil,"Invalid amount" end
+      if v.name==rule.item then total=total+v.amount end
+    end
+    return total<rule.minimum,UI.value(total).." / "..UI.value(rule.minimum)
+  end
   if rule.kind=="fluid" then
     if not config.amount(rule.slot) or rule.slot<1 then return nil,"Set a tank slot" end
     local tanks=UI.call(name,"tanks")
@@ -154,6 +164,10 @@ local function collect()
   local controls=store.read(fs.combine(fs.getDir(path),"notifications.json"))
   local activeCount,validCount=0,0
   local now=os.epoch("utc")
+  local prefs=store.read("/igs-control-data/connected.json")
+  if controls and prefs and prefs.mute and prefs.mute.enabled and dofile(fs.combine(root,"lib/plant.lua")).window(prefs.mute,now) then
+    controls.muteUntil=now+1000
+  end
   local results={}
   for _,rule in ipairs(settings.rules) do results[rule.label]={evaluate(rule,cache)} end
   for _,rule in ipairs(settings.rules) do
@@ -209,6 +223,7 @@ local function collect()
   if type(settings.chat)~="table" or settings.chat.enabled~=true then
     if next(pending) then pending,dirty={},true end
   end
+  os._igsAlarm=activeCount>0 or nil
   local status="Review saved notifications"
   if controls and not journalError then
     if now<(tonumber(controls.muteUntil) or 0) then status="Muted"

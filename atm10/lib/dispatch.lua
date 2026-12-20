@@ -34,7 +34,11 @@ function M.send(ctx,request)
   assert(guard.claim(owner,"ledger:dispatch",first,last))
   local ok,result=guard.run(owner,function()
     local ledger=M.pending(store)
-    assert(not ledger.pending,"Review previous dispatch")
+    local waiting=ledger.pending
+    local holds=ledger.holds or {}
+    assert(#holds<31,"Review previous dispatches")
+    if waiting then holds[#holds+1]=waiting end
+    ledger.holds=holds
     local n,slot=request.count
     if craft then
       assert(ctx.config.amount(n) and n>=1 and n<=1024,"Invalid quantity")
@@ -62,11 +66,12 @@ function M.send(ctx,request)
     store.write(path,ledger)
     local value,err
     if craft then
+      guard.check(owner)
       value,err=ui.call(craft,"craftItem",{name=request.item,count=n})
     else
       local detail=ui.call(request.source,"getItemDetail",slot)
       if type(detail)~="table" or detail.name~=request.item then value=0
-      else value,err=ui.call(request.source,"pushItems",request.destination,slot,n) end
+      else guard.check(owner);value,err=ui.call(request.source,"pushItems",request.destination,slot,n) end
     end
     os._igsStock=nil
     guard.interrupted(owner,err)
@@ -79,7 +84,7 @@ function M.send(ctx,request)
       assert(ctx.config.amount(value) and value<=n,"Check transfer")
       record.status="Moved "..value
     end
-    ledger.pending=nil
+    ledger.pending=table.remove(holds,1)
     ledger.history=ledger.history or {}
     table.insert(ledger.history,1,record)
     ledger.history[33]=nil
@@ -98,7 +103,7 @@ function M.review(ctx,stamp)
   data.pending.status="Reviewed"
   table.insert(data.history,1,data.pending)
   data.history[33]=nil
-  data.pending=nil
+  data.pending=table.remove(data.holds or {},1)
   ctx.store.write(path,data)
 end
 return M

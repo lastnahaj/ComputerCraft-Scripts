@@ -8,6 +8,7 @@ if module=="wizard" then
 end
 
 if module=="boot" then
+  assert(fs.combine("",root)=="igs-control","Install on the computer before adding startup")
   local path="/startup/igs-services.lua"
   assert(not fs.exists(path),"IGS startup entry already exists")
   fs.makeDir("/startup")

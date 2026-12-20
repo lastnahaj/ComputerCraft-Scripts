@@ -1,5 +1,13 @@
 # IGS Control Suite changelog
 
+## 0.8.0 | Connected Factory
+
+- Add 13 launcher views for connected computers, security, backups, scheduling, production, forecasting, redstone, machine telemetry, pocket displays, storage, reactors and Oritech.
+- Pair computers for signed status reports and explicit ownership checks. Add local Safe Mode, separate dispatch holds, service retries and operator recovery.
+- Add dashboard presets, drill-down, touch text entry, recent apps and custom groups.
+- Monitor fluid stocks, chemical alerts, colony needs, delivery history, SCADA links, turtle missions and train schedules.
+- Add installer selection, repair, removable drives, a compact v0.7.0 upgrade and a player handbook.
+
 ## 0.7.0 | Factory Intelligence
 
 - Add Colony Manager, Crafting Center, Chemical Inventory, Power Grid, Production Analytics, Maintenance Center, Logistics Center, Geo Scanner, Environment Station and Factory Planner.

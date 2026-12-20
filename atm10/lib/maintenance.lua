@@ -42,11 +42,11 @@ return function(ctx)
   local function installers()
     C.push("Local installers",function(row)
       for _,file in ipairs(fs.list("/")) do
-        if file=="install.lua" or file=="igs-install.lua" or file:match("^igs%-offline%-v%d+%.%d+%.%d+%.lua$") then
+        if file=="igs-upgrade-v0.7.0-v0.8.0.lua" or file=="install.lua" or file=="igs-install.lua" or file:match("^igs%-offline%-v%d+%.%d+%.%d+%.lua$") then
           local path="/"..file
           row(file,function()
             C.push(file,function(option)
-              for _,action in ipairs({"Install","Rollback","minimal","monitoring","automation","colony","media"}) do
+              for _,action in ipairs({"Install","Rollback","minimal","monitoring","automation","colony","media","pocket","connected","wizard","repair"}) do
                 option(action,function()
                   C.confirm(action.." via "..file,function()
                     idle()

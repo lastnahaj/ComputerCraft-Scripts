@@ -1,6 +1,6 @@
 -- IGS Control Suite | application hub
 -- Copyright © 2026 Infinite Gaming Servers
-local name = (...)
+local name,direct = ...
 if name == "" then name = nil end
 
 local root = fs.getDir(shell.getRunningProgram())
@@ -12,7 +12,7 @@ local state = dofile(fs.combine(root,"lib/state.lua"))
 local settingsPath="/igs-control-data/operations.json"
 local options=state.read(settingsPath) or {}
 local explicit=name
-if not name and type(options.display)=="string" and peripheral.hasType(options.display,"monitor") then name=options.display end
+if not direct and not name and type(options.display)=="string" and peripheral.hasType(options.display,"monitor") then name=options.display end
 local screen = UI.open(name)
 local devices, missing, ready = {}, {}, 0
 local favorites, status = preferences.load()
@@ -26,6 +26,13 @@ for _, app in ipairs(registry.apps) do
   end
 end
 
+categories[#categories+1]="Recent"
+local groupLabels={}
+for label in pairs(options.groups or {}) do groupLabels[#groupLabels+1]="Group "..label end
+table.sort(groupLabels)
+for _,label in ipairs(groupLabels) do categories[#categories+1]=label end
+local recent=state.read("/igs-control-data/recent.json") or {}
+local keyboard,shift=false,false
 local category, offset, selected = 1, 0, 1
 local apps, hits = registry.apps, {}
 local query, draft, previousSelection
@@ -80,7 +87,11 @@ local descriptions={
   town="Citizens and work orders",craft="Recipes and jobs",chemicals="Reserve levels",grid="Supply and demand",
   analytics="Trends and CSV",maintenance="Faults and downtime",logistics="Capped transfers",
   geo="Chunk ore survey",environment="Climate and daylight",planner="Targets and materials",
-  media="Music and monitor movies",
+  media="Music and monitor movies",network="Computers and modems",command="Live incidents",
+  scheduler="UTC tasks",production="Materials and orders",forecast="Depletion estimates",
+  redstone="Switches and relays",security="Safe mode and pairing",backup="Save and recover",
+  machines="Uptime and stalls",pocket="Portable status",warehouse="Locate supplies",room="Reactor readings",
+  oritech="Black hole and tachyon power",
 }
 local function layout()
   local w,h=screen.getSize()
@@ -92,8 +103,25 @@ local function appTitle(app)
   return (app.name:gsub("^IGS ",""))
 end
 
+local deviceTerms=""
+local attached={}
 local function scan()
   devices, missing, ready = registry.scan(), {}, 0
+  local terms={}
+  local current={}
+  for _,d in ipairs(devices) do
+    local info=(options.devices or {})[d.name] or {}
+    terms[#terms+1]=table.concat({d.name,info.alias or "",info.room or ""}," ")
+    current[d.name]=true
+    if not attached[d.name] then
+      os._igsRecentDevices=os._igsRecentDevices or {}
+      local list=os._igsRecentDevices
+      for i=#list,1,-1 do if list[i]==d.name then table.remove(list,i) end end
+      table.insert(list,1,d.name);list[13]=nil
+    end
+  end
+  attached=current
+  deviceTerms=table.concat(terms," ")
   for _,app in ipairs(registry.apps) do
     local reason = registry.unavailable(app,root,devices)
     missing[app.id] = reason
@@ -119,10 +147,15 @@ local function filterApps(preferred)
     local included = not readyOnly or not missing[app.id]
     if included then
       if active then
-        local text = table.concat({app.name,app.id,app.category,descriptions[app.id] or ""}," "):lower()
+        local text = table.concat({app.name,app.id,app.category,descriptions[app.id] or "",app.id=="diagnostics" and deviceTerms or ""}," "):lower()
         for _,word in ipairs(words) do
           if not text:find(word,1,true) then included = false; break end
         end
+      elseif filter=="Recent" then
+        included=false
+        for _,id in ipairs(recent) do if id==app.id then included=true end end
+      elseif filter:sub(1,6)=="Group " then
+        included=options.groups[filter:sub(7)][app.id]==true
       elseif category==2 then
         included = favorites[app.id]==true
       elseif category~=1 then
@@ -133,6 +166,11 @@ local function filterApps(preferred)
       apps[#apps+1] = app
       if app.id==preferred then selected = #apps end
     end
+  end
+  if filter=="Recent" and not active then
+    local rank={}
+    for i,id in ipairs(recent) do rank[id]=i end
+    table.sort(apps,function(a,b) return rank[a.id]<rank[b.id] end)
   end
   selected = clamp(selected,1,#apps)
 end
@@ -148,6 +186,12 @@ local function appStatus(compact)
   local app = apps[selected]
   local reason = app and missing[app.id]
   if status or reason then return " "..(status or reason),colors.orange end
+  local setup=app and ({oritech="connected",network="network",machines="connected",production="connected",
+    scheduler="connected",redstone="connected",alerts="alerts",fleet="fleet",scada="scada",history="history",
+    grid="factory",planner="factory",logistics="factory",maintenance="factory"})[app.id]
+  if setup and not fs.exists("/igs-control-data/"..setup..".json") then
+    return " Installed | Setup > "..setup,colors.orange
+  end
   if compact then return (" %s | %d connected"):format(registry.version,#devices),colors.cyan end
   return (" %d/%d apps ready | %d peripherals connected"):format(ready,#registry.apps,#devices),colors.cyan
 end
@@ -159,7 +203,10 @@ local function drawFindEditor(width,height)
   UI.band(screen,2,hint,colors.lightGray,colors.blue)
   local visible = draft:sub(-math.max(1,width-5))
   UI.band(screen,3," > "..visible.."_",colors.white,colors.gray)
-  local count = height-4
+  if height>=10 then UI.button(screen,hits,width-4,1,5,"ABC","keyboard",keyboard) end
+  local pad=keyboard and height>=10
+  if pad then UI.keyboard(screen,hits,height-5,shift) end
+  local count = height-4-(pad and 5 or 0)
   local first = pageOffset(0,selected,#apps,count)
   if #apps==0 then UI.line(screen,4,noResults(),colors.orange) end
   for row=1,count do
@@ -189,8 +236,10 @@ local function drawWide(width,height,visible)
   local summary, tone = appStatus(false)
   UI.band(screen,2,summary,tone,colors.blue)
   UI.strip(screen,2,4,rail-1," Browse",colors.cyan,colors.brown)
-  for i,label in ipairs(categories) do
-    UI.menuRow(screen,hits,2,4+i,rail-1,label=="Resource Production" and "Production" or label,{category=i},category==i)
+  local first=math.max(0,category-(height-5))
+  for i=first+1,math.min(#categories,first+height-5) do
+    local label=categories[i]
+    UI.menuRow(screen,hits,2,4+i-first,rail-1,label=="Resource Production" and "Production" or label,{category=i},category==i)
   end
   local context = query and "Find: "..query or categories[category]
   UI.strip(screen,left,3,width-left-14,context,colors.white,colors.black)
@@ -326,7 +375,7 @@ end
 
 local function arguments(app)
   local monitor = name or ""
-  if app.mode=="worksite" or app.mode=="intelligence" then return {monitor,app.id} end
+  if app.mode=="worksite" or app.mode=="intelligence" or app.mode=="connected" then return {monitor,app.id} end
   if app.mode=="stock" or app.mode=="storage" or app.mode=="restock" then
     local bridge = choose("Storage bridge",registry.candidates(devices,app.requirements[1].matches))
     if not bridge then return end
@@ -364,6 +413,16 @@ local function launch(app)
   print(app.name)
   local args = arguments(app)
   if not args then return end
+  if os.epoch then
+    pcall(function()
+      local path="/igs-control-data/recent.json"
+      recent=assert(state.read(path))
+      for i=#recent,1,-1 do if recent[i]==app.id then table.remove(recent,i) end end
+      table.insert(recent,1,app.id)
+      recent[11]=nil
+      state.write(path,recent)
+    end)
+  end
   local ok, result = pcall(shell.execute or shell.run,fs.combine(root,app.path),table.unpack(args))
   term.redirect(previous)
   -- A module may consume connection events while it owns the display.
@@ -391,7 +450,11 @@ local function toggleFavorite(index)
 end
 
 local function findAction(action)
-  if action=="apply" or type(action)=="table" and action.result then
+  if action=="keyboard" then keyboard=not keyboard
+  elseif action=="shift" then shift=not shift
+  elseif action=="del" then draft=draft:sub(1,-2);selected=1;filterApps()
+  elseif type(action)=="table" and action.char then draft=(draft..action.char):sub(1,maxQuery);selected=1;filterApps()
+  elseif action=="apply" or type(action)=="table" and action.result then
     local id = type(action)=="table" and apps[action.result].id or selectedId()
     query = draft:match("^%s*(.-)%s*$")
     if query=="" then query=nil end
@@ -420,6 +483,15 @@ local function run()
   if keys.r then shortcuts[keys.r]="ready" end
   if keys.escape then shortcuts[keys.escape]="clear" end
   scan()
+  if direct then
+    for _,a in ipairs(registry.apps) do
+      if a.id==direct then
+        if missing[a.id] then print(missing[a.id]);sleep(1) else launch(a) end
+        return
+      end
+    end
+    print("App missing from profile");sleep(1);return
+  end
   filterApps()
   draw()
   if options.home=="Dashboard" or options.home=="Operations" then
@@ -547,7 +619,7 @@ end
 
 local ok, err = pcall(run)
 os._igsTheme=previousTheme
-if ok and options.remember and not pcall(remember) then printError("Cannot save launcher filters") end
+if ok and not direct and options.remember and not pcall(remember) then printError("Cannot save launcher filters") end
 pcall(function() UI.clear(screen);screen.setCursorPos(1,1) end)
 restore()
 if not ok then error(err,0) end

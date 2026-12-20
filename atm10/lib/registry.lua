@@ -1,4 +1,4 @@
-local R = {version = "0.7.0"}
+local R = {version = "0.8.0"}
 
 local function hasType(device, ...)
   for _, kind in ipairs({...}) do
@@ -83,6 +83,8 @@ R.services = {
   {"restock","stockpile/restock.lua","/igs-control-data/restock.json"},
   {"orb","orb-automation.lua","/igs-control-data/orb.json"},
   {"colony","colony-exporter/exporter.lua","/igs-control-data/colony.json"},
+  {"network","network.lua","/igs-control-data/network.json"},
+  {"operations","observer.lua","/igs-control-data/connected.json"},
 }
 
 R.apps = {
@@ -153,16 +155,31 @@ add("geo","Geo Scanner","Resource Production","chunkAnalyze")
 add("environment","Environment Station","System Tools","getDimension")
 add("planner","Factory Planner","Resource Production")
 
+for _,entry in ipairs({
+  {"oritech","Oritech Observatory","Energy"},
+  {"network","Network Center","System Tools"},{"command","Factory Command Center","System Tools"},
+  {"scheduler","Task Scheduler","Automation"},{"production","Production Manager","Resource Production"},
+  {"forecast","Resource Forecasting","Resource Production"},{"redstone","Redstone Controller","Automation"},
+  {"security","Security Center","System Tools"},{"backup","Backup Manager","System Tools"},
+  {"machines","Machine Monitor","Resource Production"},{"pocket","Pocket Companion","System Tools"},
+  {"warehouse","Warehouse Manager","Storage"},{"room","Reactor Control Room","Reactors"},
+}) do
+  R.apps[#R.apps+1]={id=entry[1],name="IGS "..entry[2],category=entry[3],path="connected.lua",mode="connected"}
+end
+
 function R.installed(root)
   local path=fs.combine(root,".profile")
   if not fs.exists(path) then return end
   local f=assert(fs.open(path,"r"))
   local profile=f.readAll();f.close()
-  local skip=profile=="monitoring" and {craft=true,logistics=true}
+  local wanted=profile:match("^custom:") and dofile(fs.combine(root,"lib/profiles.lua")).custom(profile)
+  local skip=profile=="monitoring" and {craft=true,logistics=true,scheduler=true,redstone=true,production=true}
     or profile=="colony" and {craft=true,logistics=true,grid=true,chemicals=true,analytics=true,geo=true,environment=true}
     or {}
   for i=#R.apps,1,-1 do
-    if skip[R.apps[i].id] or not fs.exists(fs.combine(root,R.apps[i].path)) then table.remove(R.apps,i) end
+    local app=R.apps[i]
+    local hidden=profile=="pocket" and app.mode=="connected" and app.id~="network" and app.id~="security" and app.id~="pocket"
+    if hidden or wanted and not wanted[app.id] or skip[R.apps[i].id] or not fs.exists(fs.combine(root,R.apps[i].path)) then table.remove(R.apps,i) end
   end
 end
 

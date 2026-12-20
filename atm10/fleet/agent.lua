@@ -10,15 +10,24 @@ path=path or "/igs-control-data/turtle-job.json"
 local close=fleet.open(modem)
 
 local function transmit()
-  local slots=0
-  for i=1,16 do if turtle.getItemCount(i)>0 then slots=slots+1 end end
+  local slots,items=0,0
+  for i=1,16 do
+    local n=turtle.getItemCount(i)
+    if n>0 then slots=slots+1;items=items+n end
+  end
   local job=config.read(path)
+  local location=job and job.location
+  if job and job.gps and gps then
+    local x,y,z=gps.locate(2)
+    location=x and ("GPS %.1f %.1f %.1f"):format(x,y,z) or "GPS unavailable"
+  end
   local message=fleet.decode({
+    items=items,
     version=1,
     slots=slots,
     fuel=turtle.getFuelLevel(),
     job=job and job.label,
-    location=job and job.location,
+    location=location,
     progress=job and job.progress,
   })
   if message then

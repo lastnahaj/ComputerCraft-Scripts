@@ -1,6 +1,16 @@
 -- Read-only dashboard. Share expensive readings across all visible displays.
 local M={}
 M.kinds={"Power","Storage","Reactor","Fluids","Alerts","History","Services"}
+M.links={Power="energy",Storage="storage",Reactor="room",Fluids="fluids",Alerts="alerts",History="history",
+  Services="coverage",Peers="network",Machines="machines",Orders="production",Disk="backup",Safety="security",
+  Forecast="forecast",Schedule="scheduler",Colony="town",Speed="create",Pressure="energy",Weather="environment",
+  Chemicals="chemicals",Crafts="craft"}
+M.presets={Factory={"Power","Alerts","Machines","Peers","Services","Orders"},
+  Storage={"Storage","Orders","Crafts","Chemicals","Fluids","Forecast"},
+  Reactor={"Reactor","Power","Pressure","Fluids","History","Alerts"},
+  Colony={"Colony","Weather","Crafts","Storage","Alerts","Peers"}}
+local getters={Colony="getCitizenCount",Speed="getSpeed",Pressure="getPressure",Weather="getBiome",
+  Chemicals="getChemicals",Crafts="getCraftingTasks"}
 M.matches={
   Power=function(d,r) return d.methods.getEnergy or r.energyMeter(d) end,
   Storage=function(d) return d.methods.getItems or d.methods.listItems end,
@@ -9,6 +19,11 @@ M.matches={
   Fluids=function(d) return d.methods.tanks end,
 }
 
+local additions={"Peers","Machines","Orders","Disk","Safety","Forecast","Schedule","Colony","Speed","Pressure","Weather","Chemicals","Crafts"}
+for _,kind in ipairs(additions) do
+  if getters[kind] then M.matches[kind]=function(d) return d.methods[getters[kind]] end end
+end
+M.additions=additions
 function M.layout(displays,name)
   local profile=displays[name]
   if profile then return profile end
@@ -46,6 +61,37 @@ function M.reader(UI,registry,store,storage,devices,labels)
     end
   end
   local function measure(kind,name,source)
+    local path="/igs-control-data/"
+    if kind=="Disk" then return UI.value(fs.getFreeSpace("/")),"Free bytes" end
+    if kind=="Safety" then return fs.exists(path.."safe-mode") and "Paused" or "Normal","Local writes" end
+    if kind=="Peers" then
+      local n=0
+      for _,p in pairs(os._igsNetwork and os._igsNetwork.peers or {}) do
+        local age=os.epoch("utc")-p.time
+        if age>=0 and age<=25000 then n=n+1 end
+      end
+      return n.." connected","Paired computers"
+    end
+    if kind=="Forecast" then
+      local eta,label
+      for id,entry in pairs(assert(store.history())) do
+        local rate=store.forecast and store.forecast(entry,os.epoch("utc"))
+        if rate and rate<0 then
+          local t=entry.samples[#entry.samples].value/-rate
+          if not eta or t<eta then eta,label=t,id end
+        end
+      end
+      return eta and ("~%.1f min"):format(eta) or "No depletion",label or "Check History"
+    end
+    local file=({Machines="machine-state",Orders="orders",Schedule="schedule-state"})[kind]
+    if file then
+      local n,fault=0,0
+      for _,v in pairs(assert(store.read(path..file..".json"))) do
+        n=n+1
+        if v.stalled or v.online==false or v.status=="Review" or kind=="Machines" and os.epoch("utc")-v.time>45000 then fault=fault+1 end
+      end
+      return n.." records",fault.." need review",fault>0 and colors.orange or colors.cyan
+    end
     if kind=="History" then return history(UI,store,name) end
     if kind=="Alerts" then
       local data=assert(store.read("/igs-control-data/alert-history.json"))
@@ -72,6 +118,15 @@ function M.reader(UI,registry,store,storage,devices,labels)
       if type(value)~="number" or value<0 then return "Unavailable",alias,colors.orange end
       local pct=type(max)=="number" and max>0 and value/max or nil
       return UI.value(value)..unit..(pct and ("  %.0f%%"):format(pct*100) or ""),alias,colors.cyan,pct
+    end
+    if getters[kind] then
+      local value=kind=="Chemicals" and UI.call(name,getters[kind],{}) or read(getters[kind])
+      if type(value)=="table" then
+        local count=0
+        for _ in pairs(value) do count=count+1 end
+        value=count..(kind=="Crafts" and " tasks" or " types")
+      end
+      return UI.value(value),alias
     end
     if kind=="Power" then
       if registry.energyMeter(source) then return ratio(read("getTransferRate"),nil," FE/t") end
@@ -113,6 +168,8 @@ function M.draw(UI,screen,profile,page,read,name,interactive)
   UI.clear(screen)
   local hits={}
   if w<15 or h<6 then UI.line(screen,1,"Resize display");return hits,1 end
+  local alert,detail,tone=read("Alerts")
+  if tone==colors.orange then name="! "..detail end
   local max=math.max(1,math.floor(w/22))
   local cols=math.min(max,profile.columns>0 and profile.columns or 3)
   local pages,used={{}},0
@@ -132,7 +189,8 @@ function M.draw(UI,screen,profile,page,read,name,interactive)
     local x,y=math.floor(slot%cols*w/cols)+1,2+4*math.floor(slot/cols)
     local width=math.floor(w/cols*span)-1
     local value,note,tone,fraction=read(kind,profile.sources[key])
-    UI.card(screen,x,y,width,kind,value,note,tone or colors.cyan)
+    UI.card(screen,x,y,width,kind,value,note,tone==colors.cyan and profile.accent or tone or colors.cyan,profile.background)
+    for line=y,y+2 do hits[#hits+1]={x=x,y=line,w=width,action={kind=kind,value=value,note=note,open=line==y}} end
     if fraction then
       UI.strip(screen,x,y+3,width,"",colors.white,colors.brown)
       UI.strip(screen,x,y+3,math.floor(width*math.min(1,fraction)),"",colors.white,colors.cyan)

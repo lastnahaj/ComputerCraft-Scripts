@@ -13,6 +13,11 @@ local function collect()
     limits,err=config.read(path)
     if not limits then return {{err,colors.orange}} end
   end
+  local tanksConfig=config.read("/igs-control-data/connected.json") or {}
+  local capacities={}
+  for _,v in ipairs(tanksConfig.tanks or {}) do
+    if config.amount(v.capacity) and v.capacity>0 then capacities[v.peripheral..":"..v.slot]=v.capacity end
+  end
   local names,seen={},{}
   for _,name in ipairs(UI.find({"tanks"})) do names[#names+1]=name;seen[name]=true end
   for name in pairs(limits) do
@@ -48,6 +53,8 @@ local function collect()
           local low=config.amount(minimum) and amount<minimum
           local label="Tank "..i.." | "..(tank and tank.name or "Empty")
           local reading=UI.value(amount).." mB"..(low and " | LOW" or "")
+          local cap=capacities[name..":"..i]
+          if cap then reading=reading..(" (%.1f%%)"):format(100*amount/cap) end
           rows[#rows+1]=UI.row(label,reading,low and colors.orange)
         end
       end

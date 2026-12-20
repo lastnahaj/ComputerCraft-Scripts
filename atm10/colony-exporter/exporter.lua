@@ -868,8 +868,10 @@ local function exportStoredItem(stored, amount, matchType)
 
     local result,err
     if delivery.api=="legacy" then
+        guard.check(writer)
         result,err=safeCall("exportItemToPeripheral",bridge.exportItemToPeripheral,filter,delivery.output)
     else
+        guard.check(writer)
         result,err=safeCall("exportItem",bridge.exportItem,delivery.output,filter)
     end
     guard.interrupted(writer,err)
@@ -1356,7 +1358,18 @@ local function processCycle()
     local requestCount = 0
     local outputBlocked = false
 
-    for index, request in ipairs(requests) do
+    local queue={}
+    for i,request in ipairs(requests) do
+        local priority=delivery and delivery.priorityTarget
+        local match=type(priority)=="string" and priority~="" and lower(request.target):find(lower(priority),1,true)
+        queue[i]={index=i,request=request,rank=match and 0 or 1}
+    end
+    table.sort(queue,function(a,b)
+        if a.rank==b.rank then return a.index<b.index end
+        return a.rank<b.rank
+    end)
+    for _,job in ipairs(queue) do
+        local index,request=job.index,job.request
         if outputBlocked then break end
 
         local wanted = requestAmount(request)
@@ -1418,7 +1431,12 @@ local function processCycle()
                             if delivery and moved~=nil then
                                 state.pending=nil
                                 ledger.sentAtObservedCount=alreadySent+moved
-                                if moved>0 then ledger.lastExport=unixNow() end
+                                if moved>0 then
+                                    ledger.lastExport=unixNow()
+                                    state.history=state.history or {}
+                                    table.insert(state.history,1,{time=os.epoch("utc"),item=stored.name,count=moved,target=target})
+                                    state.history[33]=nil
+                                end
                                 saveState(state)
                             end
 

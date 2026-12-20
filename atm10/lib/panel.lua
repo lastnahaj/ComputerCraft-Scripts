@@ -139,6 +139,22 @@ function M.footer(s,hits,buttons,y)
   end
 end
 
+function M.keyboard(s,hits,y,shift)
+  local w=s.getSize()
+  local rows=shift and {"!@#$%^&*()","QWERTYUIOP","ASDFGHJKL'","ZXCVBNM<>?","{}[]+="}
+    or {"1234567890","qwertyuiop","asdfghjkl:","zxcvbnm,./","_- ;\\`"}
+  for i,line in ipairs(rows) do
+    if i==5 and shift then line=line .. '|"~' end
+    for j=1, #line do
+      local x=math.floor(w*(j-1)/10)+1
+      local ch=line:sub(j,j)
+      M.button(s,hits,x,y+i-1,math.floor(w*j/10)-x+1,ch==" " and "_" or ch,{char=ch})
+    end
+  end
+  local start=math.floor(w*(shift and 0.9 or 0.6))+1
+  M.button(s,hits,start,y+4,math.floor(w/5),shift and "a" or "Aa","shift")
+  M.button(s,hits,start+math.floor(w/5),y+4,w,"DEL","del")
+end
 function M.hit(hits,x,y)
   for _,b in ipairs(hits) do if y==b.y and x>=b.x and x<b.x+b.w then return b.action end end
 end
@@ -166,6 +182,7 @@ end
 function M.title(s,title)
   M.band(s,1," IGS  "..title,colors.white,colors.blue)
   M.put(s,2,1,"IGS",colors.cyan,colors.blue)
+  if os._igsAlarm and s.getSize()>=26 then M.put(s,s.getSize()-5,1,"ALARM",colors.white,colors.red) end
 end
 
 local function progress(s,x,y,width,fraction,accent)

@@ -10,4 +10,6 @@ return {
   {"services","services.example.json","services.json"},
   {"turtle-job","fleet/job.example.json","turtle-job.json"},
   {"factory","factory.example.json","factory.json"},
+  {"network","network.example.json","network.json"},
+  {"connected","connected.example.json","connected.json"},
 }

@@ -161,15 +161,15 @@ local function buildApi(bridge)
         craftCPUs    = bind(bridge, resolve({ "getCraftingCPUs" })),
 
         -- item storage (bytes)
-        totalItem    = bind(bridge, resolve({ "getTotalItemStorage" })),
+        totalItem    = bind(bridge, resolve({ "getMaxItemStorage", "getTotalItemStorage" })),
         usedItem     = bind(bridge, resolve({ "getUsedItemStorage" })),
 
         -- fluid storage (bytes)
-        totalFluid   = bind(bridge, resolve({ "getTotalFluidStorage" })),
+        totalFluid   = bind(bridge, resolve({ "getMaxFluidStorage", "getTotalFluidStorage" })),
         usedFluid    = bind(bridge, resolve({ "getUsedFluidStorage" })),
 
         -- chemical storage (bytes) — confirmed in bridge_methods.txt
-        totalChem    = bind(bridge, resolve({ "getTotalChemicalStorage" })),
+        totalChem    = bind(bridge, resolve({ "getMaxChemicalStorage", "getTotalChemicalStorage" })),
         usedChem     = bind(bridge, resolve({ "getUsedChemicalStorage" })),
     }
 end

@@ -83,6 +83,7 @@ local function step(settings,jobs,state)
     end
     if result then
       for slot,item in pairs(orbSlots) do
+        guard.check(writer)
         local moved,err=UI.call(settings.orb,"pushItems",settings.output,slot,item.count)
         guard.interrupted(writer,err)
         if not config.amount(moved) or moved>item.count then return "Output transfer uncertain; check inventories" end
@@ -130,7 +131,8 @@ local function step(settings,jobs,state)
         active.finishing=true
         store.write(statePath,state)
       end
-      local moved,err=UI.call(settings.source,"pushItems",settings.orb,slot,requested)
+      guard.check(writer)
+        local moved,err=UI.call(settings.source,"pushItems",settings.orb,slot,requested)
       guard.interrupted(writer,err)
       if not config.amount(moved) or moved>requested then return "Ingredient transfer uncertain; checking next scan" end
       if final then

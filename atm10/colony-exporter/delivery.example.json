@@ -5,5 +5,6 @@
   "output": "delivery_barrel_0",
   "api": "target-first",
   "limit": 32,
+  "priorityTarget": "",
   "allowed": {"minecraft:oak_planks": true, "minecraft:glass": true}
 }

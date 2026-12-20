@@ -45,7 +45,10 @@ local function read(binding,analog)
   return "Input unavailable",colors.orange
 end
 
+local store=dofile(fs.combine(root,"lib/state.lua"))
+local logPath="/igs-control-data/scada-log.json"
 local previous,timeline={},{}
+if fs.exists and fs.exists(logPath) then timeline=assert(store.read(logPath)) end
 local page=1
 local latest,diagram
 local function view()
@@ -61,7 +64,7 @@ local function collect()
   diagram={UI.heading("Signal paths")}
   if not bindings then latest={UI.heading("Setup"),{err,colors.orange}};return latest end
   local rows={UI.heading("Annunciator outputs")}
-  local configured=0
+  local configured,failed,changed=0,0,false
   local layout={}
   for i,signal in ipairs(signals) do
     local binding=bindings[signal[1]]
@@ -77,11 +80,13 @@ local function collect()
       local key=signal[1]
       local spec=type(binding)=="table" and binding or {}
       local label=spec.label or signal[2]
-      if color==colors.orange then value="LINK / "..value end
+      if spec.group and spec.group~="" then label=spec.group.." / "..label end
+      if color==colors.orange then failed=failed+1;value="LINK / "..value end
       rows[#rows+1]=UI.row(label,value,color)
       diagram[#diagram+1]={tostring(spec.relay).." ["..tostring(spec.side).."]",colors.cyan}
       diagram[#diagram+1]=UI.row(" +-> "..key,value,color)
       if previous[key]~=value then
+        changed=true
         table.insert(timeline,1,UI.row(os.date("!%H:%M:%S",os.epoch("utc")/1000).." "..key,value,color))
         timeline[65]=nil
         previous[key]=value
@@ -91,6 +96,8 @@ local function collect()
   end
   if configured==0 then rows[#rows+1]={"No supported outputs configured",colors.orange} end
   rows[#rows+1]={"Use the SCADA Coordinator to confirm alarms.",colors.lightGray}
+  if configured>0 then rows[#rows+1]=UI.row("Signals reachable",(configured-failed).."/"..configured) end
+  if changed then pcall(store.write,logPath,timeline) end
   latest=rows
   return rows
 end

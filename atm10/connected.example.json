@@ -1,0 +1,23 @@
+{
+  "oritech": {
+    "scanner":"geo_scanner_0","radius":8,"autoScan":false,"interval":120,
+    "output":"energy_detector_0","feed":"energy_detector_1","buffer":"battery_0",
+    "monitorPower":false,"minimumOutput":1
+  },
+  "machines": [{"peripheral":"speedometer_0","label":"Assembly","dependsOn":"","stallSeconds":60}],
+  "switches": [{"label":"Lights","peripheral":"local","side":"back","enabled":false}],
+  "tasks": [
+    {"id":"inspect","kind":"inspection","peripheral":"speedometer_0","minutes":60,"enabled":false},
+    {"id":"glass","kind":"craft","bridge":"me_bridge_0","item":"minecraft:glass","count":16,"minutes":60,"enabled":false},
+    {"id":"light","kind":"switch","peripheral":"local","side":"back","on":true,"minutes":30,"enabled":false}
+  ],
+  "window":{"enabled":false,"start":8,"finish":20},
+  "mute":{"enabled":false,"start":0,"finish":1},
+  "orders":[{"label":"Greenhouse","peripheral":"me_bridge_0","item":"minecraft:glass_pane","target":64}],
+  "recipes":[{"item":"minecraft:glass_pane","yield":16,"materials":{"minecraft:glass":6}},
+             {"item":"minecraft:glass","yield":1,"materials":{"minecraft:sand":1}}],
+  "presets":[{"item":"minecraft:glass","count":64}],
+  "tanks":[{"peripheral":"fluid_tank_0","slot":1,"capacity":16000}],
+  "budgetBytes":120000,
+  "reserveBytes":16000
+}

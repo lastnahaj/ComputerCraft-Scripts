@@ -23,6 +23,16 @@ local function collect()
       local status
       if present==true then
         status="At station"
+        if device.methods.hasSchedule and UI.call(name,"hasSchedule") then
+          local schedule=UI.call(name,"getSchedule")
+          if type(schedule)=="table" and type(schedule.entries)=="table" then
+            rows[#rows+1]=UI.row("Schedule entries",#schedule.entries)
+            for i,e in ipairs(schedule.entries) do
+              local instruction=e.instruction or {}
+              rows[#rows+1]=UI.row("Step "..i,(instruction.data or {}).text or instruction.id or "Instruction")
+            end
+          else rows[#rows+1]=UI.row("Schedule","Assigned") end
+        end
         rows[#rows+1]=UI.row("Train",UI.call(name,"getTrainName"))
       elseif present==false then
         if UI.call(name,"isTrainImminent")==true then status="Arriving"

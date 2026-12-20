@@ -1,0 +1,20 @@
+{
+  "enabled": false,
+  "modem": "back",
+  "name": "Workshop",
+  "group": "Base",
+  "hub": 1,
+  "coordinate": false,
+  "bindings": [
+    {
+      "resource": "craft:me_bridge_0",
+      "name": "main-storage"
+    }
+  ],
+  "owners": [
+    {
+      "name": "main-storage",
+      "computer": 2
+    }
+  ]
+}

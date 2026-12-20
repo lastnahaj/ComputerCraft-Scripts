@@ -1,8 +1,8 @@
-# IGS Control Suite | ATM10 0.7.0
+# IGS Control Suite | ATM10 0.8.0
 
 Copyright © 2026 Infinite Gaming Servers. Project by LastNahaj. Original code and adapted modules retain their individual attribution and license notices; see [UPSTREAM-AUDIT.md](UPSTREAM-AUDIT.md).
 
-IGS Control Suite includes 37 in-game applications and views for monitoring and operating an ATM10 facility from an advanced computer or touch display. It is Lua for the existing CC:Tweaked computers, not a new Minecraft mod. Use Diagnostics for plugged-in devices; use Coverage to see advertised machine support and the Services readiness view.
+IGS Control Suite includes 50 in-game applications and views for monitoring and operating an ATM10 facility from an advanced computer or touch display. It is Lua for the existing CC:Tweaked computers, not a new Minecraft mod. Use Diagnostics for plugged-in devices; use Coverage to see advertised machine support and the Services readiness view.
 
 ## Target
 
@@ -11,6 +11,10 @@ IGS Control Suite includes 37 in-game applications and views for monitoring and 
 - Advanced Peripherals **0.8.2a** is required only for views depending on its exposed devices (ME/RS bridges, Colony Integrator, Flow Meters or Site Sensors, and optional chat notification). Mekanism, Powah, Create and reactor integrations require their respective pack mods and connected peripherals. See [coverage](../docs/coverage.md).
 - Factory History can optionally retain fluid and chemical samples from matching AP detectors. Measured zeroes are kept; missing samples are not filled in. See [the configuration and rollback instructions](../docs/factory.md#factory-history).
 - Real CraftOS-PC **2.8.3** testing checks file operations, setup, service startup/stop, configuration isolation, installation and rollback. This is an emulator, not Minecraft.
+
+## Connected Factory
+
+Start with the [player handbook](../docs/handbook.md). It covers every launcher entry, including the Oritech Observatory. Select `connected` in module settings for machine tracking, scheduling and Oritech, or `network` for opt-in telemetry. Security Center can block new equipment writes. Stop all computers before reassigning a shared resource.
 
 ## Factory Intelligence
 

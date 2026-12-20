@@ -37,7 +37,21 @@ local function sample(channel)
     end
     return total
   end
+  if channel.kind=="fluid-stock" then
+    local tanks=UI.call(name,"tanks")
+    if type(tanks)~="table" then return end
+    local total=0
+    for _,t in pairs(tanks) do
+      if not config.amount(t.amount) then return end
+      if t.name==channel.item then total=total+t.amount end
+    end
+    return total
+  end
   local items=UI.call(name,"list")
+  if items==nil and channel.kind=="item" then
+    local counts=dofile(fs.combine(root,"lib/storage.lua")).snapshot(UI,name,true)
+    if counts then return counts[channel.item] or 0 end
+  end
   if type(items)~="table" then return nil end
   local total=0
   for _,item in pairs(items) do
@@ -115,11 +129,21 @@ local function collect()
     return {{"Keep 2 to 720 samples",colors.orange}},"Invalid retention"
   end
   local ids={}
+  local budget=1000000
+  if fs.exists("/igs-control-data/connected.json") then
+    local cfg=assert(store.read("/igs-control-data/connected.json"))
+    if config.amount(cfg.budgetBytes) then budget=cfg.budgetBytes end
+    local free=fs.getFreeSpace("/")
+    if type(free)=="number" and free<(cfg.reserveBytes or 16000) then
+      return {{"Low space / History paused",colors.orange}},"Low space"
+    end
+  end
+  retain=math.min(retain,math.max(2,math.floor(budget/(#settings.channels*48))))
   for _,channel in ipairs(settings.channels) do
     if type(channel)~="table" or type(channel.id)~="string" or not channel.id:match("^[%w_-]+$") or ids[channel.id]
         or type(channel.peripheral)~="string" or channel.peripheral==""
-        or (channel.kind~="energy" and channel.kind~="transfer" and channel.kind~="item" and channel.kind~="chemical-stock" and not flows[channel.kind])
-        or ((channel.kind=="item" or channel.kind=="chemical-stock") and not config.item(channel.item)) then return {{"Invalid history channel",colors.orange}},"Invalid history channel" end
+        or (channel.kind~="energy" and channel.kind~="transfer" and channel.kind~="item" and channel.kind~="chemical-stock" and channel.kind~="fluid-stock" and not flows[channel.kind])
+        or ((channel.kind=="item" or channel.kind=="fluid-stock" or channel.kind=="chemical-stock") and not config.item(channel.item)) then return {{"Invalid history channel",colors.orange}},"Invalid history channel" end
     ids[channel.id]=true
   end
   local now=os.epoch("utc")
@@ -179,7 +203,7 @@ local function collect()
     end
     if latest then
       if not flow then
-        local unit=channel.kind=="transfer" and " FE/t" or channel.kind=="energy" and " native" or channel.kind=="chemical-stock" and " chemical units" or " items"
+        local unit=channel.kind=="transfer" and " FE/t" or channel.kind=="energy" and " native" or channel.kind=="chemical-stock" and " chemical units" or channel.kind=="fluid-stock" and " mB" or " items"
         rows[#rows+1]=UI.row("Last sample",UI.value(latest.value)..unit)
       end
       if #points>=2 then
@@ -187,10 +211,10 @@ local function collect()
         rows[#rows+1]={graph,colors.cyan}
         rows[#rows+1]=UI.row("Retention range",UI.value(low).." to "..UI.value(high))
         local previous=points[#points-1]
-        if (channel.kind=="chemical-stock" or channel.kind=="item" or channel.kind=="energy") and latest.time>previous.time
+        if (channel.kind=="chemical-stock" or channel.kind=="fluid-stock" or channel.kind=="item" or channel.kind=="energy") and latest.time>previous.time
             and latest.time-previous.time<=intervalMs+5000 and now-latest.time<=staleMs and now>=latest.time then
           local rate=(latest.value-previous.value)*1000/(latest.time-previous.time)
-          rows[#rows+1]=UI.row(channel.kind=="item" and "Net inventory change/s" or channel.kind=="energy" and "Net energy change/s" or "Net chemical change/s",rate)
+          rows[#rows+1]=UI.row(channel.kind=="item" and "Net inventory change/s" or channel.kind=="energy" and "Net energy change/s" or channel.kind=="fluid-stock" and "Net fluid change/s" or "Net chemical change/s",rate)
           if rate<0 then rows[#rows+1]=UI.row("Empty at this rate",UI.value(-latest.value/rate).." s") end
         end
       end

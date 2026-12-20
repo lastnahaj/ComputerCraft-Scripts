@@ -18,11 +18,21 @@ local function collect(devices)
     rows[#rows+1] = UI.heading(device.name)
     rows[#rows+1] = UI.row("Types",table.concat(types, ", "))
     rows[#rows+1] = UI.row("Methods",#methods)
+    if device.types.modem and device.methods.getNamesRemote then
+      local connected=UI.call(device.name,"getNamesRemote")
+      if type(connected)=="table" then
+        table.sort(connected)
+        for _,name in ipairs(connected) do rows[#rows+1]=UI.row("Wired",name) end
+      end
+    end
     if showMethods then
       for _, method in ipairs(methods) do rows[#rows+1] = {"  "..method} end
     end
   end
   if #devices == 0 then rows[#rows+1] = {"Attach a device or enable its wired modem.", colors.orange} end
+  for _,recent in ipairs(os._igsRecentDevices or {}) do
+    rows[#rows+1]=UI.row("Recently seen",recent)
+  end
   return rows
 end
 

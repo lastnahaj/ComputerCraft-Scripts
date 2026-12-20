@@ -65,9 +65,36 @@ function pages.town()
       if not c.homeBuilding then homeless=homeless+1 end
       if c.needsBetterFood then hungry=hungry+1 end
       if c.isIdle then idle=idle+1 end
+      if c.needsBetterFood or not c.homeBuilding or c.isIdle then
+        row(tostring(c.name or c.id or "Citizen")..(c.needsBetterFood and " / Food" or "")..
+          (not c.homeBuilding and " / Housing" or "")..(c.isIdle and " / Idle" or ""))
+      end
     end
     metric("Without home",homeless,homeless>0);metric("Need better food",hungry,hungry>0);metric("Idle",idle)
   else row("Citizen data unavailable") end
+  local count=get("getCitizenCount")
+  if number(count) then
+    local file=data.."population.json"
+    local history=assert(S.read(file))
+    if not history[1] or history[1].count~=count or history[1].source~=selected then
+      table.insert(history,1,{source=selected,count=count,time=now});history[33]=nil
+      pcall(S.write,file,history)
+    end
+    row("Population history",function()
+      C.push("Population",function(line)
+        for _,v in ipairs(history) do if v.source==selected then line(stamp(v.time).." / "..v.count) end end
+      end)
+    end)
+  end
+  for _,r in pairs(get("getRequests") or {}) do
+    row(tostring(r.target or "Request").." / "..tostring(r.name or r.id or "?").." x"..tostring(r.count or "?"))
+  end
+  row("Recent deliveries / this computer",function()
+    local ledger=assert(S.read(data.."colony/deliveries.json"))
+    C.push("Deliveries",function(line)
+      for _,v in ipairs(ledger.history or {}) do line(stamp(v.time).." "..v.item.." x"..v.count.." / "..v.target) end
+    end)
+  end)
   local orders=get("getWorkOrders")
   if type(orders)~="table" then row("Work orders unavailable");return end
   for _,o in pairs(orders) do
@@ -142,11 +169,29 @@ function pages.grid()
     else g.missing=true;metric(n,nil) end
   end
   if not next(groups) then help("Configure meters in Settings / factory") end
+  local history=assert(S.history())
   for unit,g in pairs(groups) do
     row("Grid / "..unit)
     if g.missing or not g.seen.demand or not g.seen.supply then row("Incomplete grid. Check sensors",nil,colors.orange)
     else
       local net=g.supply-g.demand
+      for channel,e in pairs(history) do
+        local name=(e.signature or ""):match("^transfer|([^|]+)")
+        if name and meters[name] then
+          for _,meter in ipairs(settings.grid) do
+            if meter.peripheral==name and meter.unit==unit and #e.samples>0 then
+              local peak,graph=0,""
+              for _,v in ipairs(e.samples) do peak=math.max(peak,v.value) end
+              for i=math.max(1,#e.samples-20),#e.samples do
+                local idx=1+math.floor(7*e.samples[i].value/math.max(1,peak))
+                graph=graph..("._-=+*#@"):sub(idx,idx)
+              end
+              row(channel.." / "..meter.role.." peak "..U.value(peak*meter.factor))
+              row(graph)
+            end
+          end
+        end
+      end
       metric("Supply / t",g.supply);metric("Demand / t",g.demand);metric("Net / t",net,net<0)
       if g.capacity>0 then
         metric(bar(g.stored,g.capacity).."Stored",g.stored)
@@ -254,10 +299,10 @@ function pages.maintenance()
     metric("Observed downtime (min)",(record.down+math.max(0,now-(record.since or now)))/60000)
     local due=record.checked+device.hours*3600000
     row((due<=now and "DUE " or "Check by ")..stamp(due).." UTC",function()
-      C.confirm("Mark checked "..n,function() record.checked=os.epoch("utc");S.write(path,state);refresh() end)
+      C.confirm("Mark checked "..n,function() local latest=assert(S.read(path));latest[n]=latest[n] or record;latest[n].checked=os.epoch("utc");S.write(path,latest);refresh() end)
     end,due<=now and colors.orange)
   end
-  if changed then S.write(path,state) end
+  if changed and not (os._igsServices and os._igsServices.operations) then S.write(path,state) end
   for source,n in pairs(failures) do metric(source.." logged faults",n,n>1) end
   help("Set inspection hours in factory")
 end
@@ -309,6 +354,11 @@ function pages.craft()
       end)
     end)
   end)
+  for _,p in ipairs(assert(S.read(data.."connected.json")).presets or {}) do
+    row("Preset "..p.item.." x"..p.count,function()
+      confirm({bridge=selected,item=p.item,count=p.count})
+    end)
+  end
   if ctx.job then
     for _,method in ipairs({"hasErrorOccurred","isCalculationNotSuccessful","isCanceled","isDone"}) do
       if ctx.job[method] and ctx.job[method]() then

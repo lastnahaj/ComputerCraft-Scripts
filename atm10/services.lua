@@ -63,6 +63,11 @@ local function worker(module)
   local panel=fs.combine(root,"lib/panel.lua")
   local headless=setmetatable({}, {__index=UI})
   local function report(message) status.status=tostring(message):sub(1,120) end
+  local failures=0
+  local function delay()
+    failures=math.min(6,failures+1)
+    return math.min(600,math.max(5,tonumber(settings.retrySeconds) or 30)*2^(failures-1))
+  end
   local function publish(rows,interval,fault)
     status.interval=interval or 10
     if type(rows)~="table" or fault then
@@ -72,6 +77,7 @@ local function worker(module)
       report(problem)
       return
     end
+    failures=0
     status.rows,status.updated=rows,os.epoch("utc")
     status.phase="running"
     report("Running")
@@ -80,7 +86,7 @@ local function worker(module)
     while true do
       local ok,rows,fault=pcall(collect)
       publish(ok and rows or nil,interval,not ok and tostring(rows) or fault)
-      sleep(interval or 10)
+      sleep(status.phase=="fault" and delay() or interval or 10)
     end
   end
   local env=setmetatable({
@@ -106,8 +112,9 @@ local function worker(module)
     end)
     guard.finishGroup(group,id)
     status.phase="fault"
-    report(ok and "Exited. Retrying in 30s" or err)
-    sleep(30)
+    local wait=delay()
+    report(ok and "Exited. Retrying in "..wait.."s" or err)
+    sleep(wait)
   end
 end
 
@@ -151,4 +158,10 @@ local ok,err=pcall(parallel.waitForAny,table.unpack(tasks))
 -- An interrupted, still-running Lua write is not known to have failed safely.
 guard.finishGroup(group)
 os._igsServices=nil
+os._igsNetwork=nil
+os._igsAlarm=nil
+if os._igsOpenedModem then
+  pcall(rednet.close,os._igsOpenedModem)
+  os._igsOpenedModem=nil
+end
 if not ok then error(err,0) end
