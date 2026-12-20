@@ -6,7 +6,7 @@ Use this guide with `igs-control-v0.8.0.zip` and its optional player installer. 
 
 ## Install from your PC with HTTP off
 
-1. Save `igs-offline-v0.8.0.lua` on your PC. The file is 249,431 bytes. The computer needs another 469,221 bytes free after import. For an upgrade, stop the suite first and keep your previous installation until the update succeeds.
+1. Save `igs-offline-v0.8.0.lua` on your PC. The file is 247,860 bytes. The computer needs another 469,221 bytes free after import. For an upgrade, stop the suite first and keep your previous installation until the update succeeds.
 2. Open your in-game computer's terminal. Run `cd /`, then `import`. Drag the single Lua file onto the terminal when prompted.
 3. Run `igs-offline-v0.8.0.lua`. After the installer reports success, run `igs-control/launcher.lua`.
 

@@ -35,7 +35,7 @@ Use the computer's own terminal. For upgrades, [stop the suite and check your ba
    igs-control/launcher.lua
    ~~~
 
-The file takes **249,431 bytes**. Allow another **469,221 free bytes** for staging. You can install as a player without operator permissions, a server panel, a restart or changes to HTTP settings.
+The file takes **247,860 bytes**. Allow another **469,221 free bytes** for staging. You can install as a player without operator permissions, a server panel, a restart or changes to HTTP settings.
 
 If the transfer limit is lower, use [folder-by-folder import](#manual-install-http-disabled). **If the host disables file transfers, both import methods are unavailable.** Ask the host which installation method they support. URL playback still requires HTTP.
 
