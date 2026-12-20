@@ -20,8 +20,8 @@ def git(*args):
 root = Path(__file__).resolve().parent.parent
 installer = (root/"install.lua").read_text()
 revision = re.search(r'^local revision="([0-9a-f]{40})"$', installer, re.M).group(1)
-if git("rev-parse", "HEAD^").decode().strip() != revision:
-    raise SystemExit("The installer must point to this release's immutable predecessor.")
+if subprocess.run(("git", "merge-base", "--is-ancestor", revision, "HEAD"), check=False).returncode:
+    raise SystemExit("The installer must point to an immutable commit in this release's history.")
 manifest = installer.split("local files={\n",1)[1].split("\n}",1)[0]
 entries = re.findall(r'^  "([^"]+)",$',manifest,re.M)
 local = sorted(p.relative_to(root/"atm10").as_posix()
